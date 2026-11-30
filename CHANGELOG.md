@@ -9,6 +9,18 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.16.3] — 2026-11-30
+
+### Fixed
+
+- Bootstrap no longer reports success when `.tausik/venv` cannot import `mcp` 1.x
+  with `Server.list_tools`. Hollow console-script wrappers are recreated; pip or
+  smoke failure exits non-zero with venv-repair remediation (never a host
+  credential prompt).
+- `tausik doctor` runs a Cursor **live** stdio initialize probe (parity with
+  Kilo) and fails when `mcp` is missing or major ≥ 2; MCP server ImportError
+  copy steers to venv repair, not an unpinned `pip install mcp`.
+
 ## [1.16.2] — 2026-11-27
 
 ### Fixed

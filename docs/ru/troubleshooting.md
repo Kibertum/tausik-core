@@ -6,6 +6,15 @@
 
 > Машино-читаемый гайд: ошибка → диагноз → фикс.
 
+## Cursor MCP Error / credential prompt после upgrade
+
+| Симптом | Диагноз | Фикс |
+|---|---|---|
+| Cursor MCP Error + credential/Authenticate UI у `tausik-project` | Пустой `.tausik/venv` или `mcp` major ≥ 2 | `tausik doctor` (live probe FAIL) → recreate venv / `pip install 'mcp>=1.0.0,<2.0.0'` → Reload Window. Не `mcp_auth`. |
+| Agent `TOKEN_MISSING` при пропавших MCP tools | Preflight нужен MCP; stdio не стартовал | То же; затем снова `tausik_memory_preflight`. |
+
+Runbook: [cursor-mcp-error-after-upgrade.md](../en/runbooks/cursor-mcp-error-after-upgrade.md).
+
 ## Stale MCP-модули (тихие зависания)
 
 Симптом: `tausik_verify` или `tausik_task_done` не возвращаются. CLI той же операции работает мгновенно. MCP-сервер исполняет stale Python-модули — обычно потому, что код service-слоя редактировался ПОСЛЕ старта IDE, а MCP-дочерний процесс не перезапустился. Несколько MCP project-серверов для одного проекта — тоже жёсткий признак (каждое прошлое IDE-окно оставляет один процесс).

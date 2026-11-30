@@ -58,7 +58,7 @@ from bootstrap_vendor import (
     load_skills_json,
     sync_deps,
 )
-from bootstrap_venv import ensure_venv, install_requirements
+from bootstrap_venv import provision_venv_with_mcp
 from bootstrap_catalog import generate_skill_catalog
 from bootstrap_generate import (
     generate_agents_md,
@@ -375,10 +375,8 @@ def main() -> None:
     tausik_dir = os.path.join(project_dir, ".tausik")
     os.makedirs(tausik_dir, exist_ok=True)
     print("\n=== Setting up Python venv ===")
-    venv_python = ensure_venv(tausik_dir)
+    venv_python = provision_venv_with_mcp(tausik_dir, lib_dir)
     print(f"  Venv Python: {venv_python}")
-    if not install_requirements(tausik_dir, lib_dir):
-        print("  WARNING: dependency installation failed. MCP servers may not work.")
 
     _scripts = os.path.join(lib_dir, "scripts")
     if _scripts not in sys.path:

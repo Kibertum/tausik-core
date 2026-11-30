@@ -37,6 +37,13 @@ archive visibility are applied by the project memory query before expansion.
 5. Run the **same** command immediately. `TOKEN_MISSING` → repeat from step 1;
    follow `/commit` (or the matching skill), do not open `memory_preflight.py`.
 
+### Cursor MCP Error after upgrade
+
+Local `tausik-project` is project venv stdio — never a credential flow. MCP
+Error / missing tools / cascade `TOKEN_MISSING` after upgrade → repair venv
+(`tausik doctor` live probe), then Reload Window. Do not call `mcp_auth`.
+Runbook: [`runbooks/cursor-mcp-error-after-upgrade.md`](runbooks/cursor-mcp-error-after-upgrade.md).
+
 ## Codex composite transport
 
 Codex can route an MCP call through an outer `functions.exec` tool. In a trusted

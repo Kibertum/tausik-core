@@ -1,8 +1,18 @@
 [English](../en/whats-new-1.16.md) | [Русский](../ru/whats-new-1.16.md)
 
-# TAUSIK 1.16.2: завершение чата Codex без принудительного продолжения
+# TAUSIK 1.16.3: harden Cursor MCP после upgrade
 
 <!-- doc-map: reader=user; zone=release-notes -->
+
+## 1.16.3 — 2026-11-30
+
+После bootstrap или обновления тега пустой `.tausik/venv` или `mcp` major ≥ 2
+не должны выглядеть как проблема credential в Cursor. Bootstrap теперь
+завершается ошибкой, если нет `mcp` 1.x с `Server.list_tools`; `tausik doctor`
+делает **Cursor MCP live probe** (паритет с Kilo) и падает так же. Текст
+ImportError MCP-сервера ведёт к починке venv — не к голому `pip install mcp`.
+Runbook:
+[cursor-mcp-error-after-upgrade.md](../en/runbooks/cursor-mcp-error-after-upgrade.md).
 
 ## 1.16.2 — 2026-11-27
 
@@ -27,7 +37,7 @@ CLI внутри поисковых аргументов, определение
 
 ## Обновление
 
-Обновите checkout фреймворка до `v1.16.2`, повторите bootstrap для используемых
+Обновите checkout фреймворка до `v1.16.3`, повторите bootstrap для используемых
 хостов и один раз перезагрузите IDE для загрузки новых MCP-модулей и навыков.
 Для проекта только с Codex:
 

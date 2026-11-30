@@ -179,12 +179,34 @@ def ensure_venv(tausik_dir: str) -> str:
     return result
 
 
+def _load_mcp_runtime_check(lib_dir: str):
+    """Import scripts/mcp_runtime_check from the bootstrap lib tree."""
+    scripts_dir = os.path.join(lib_dir, "scripts")
+    if scripts_dir not in sys.path:
+        sys.path.insert(0, scripts_dir)
+    import mcp_runtime_check as mod
+
+    return mod
+
+
+def verify_venv_mcp(tausik_dir: str, lib_dir: str) -> tuple[bool, str]:
+    """Confirm venv python imports mcp 1.x with Server.list_tools."""
+    venv_python = get_venv_python(tausik_dir)
+    if not venv_python:
+        return False, "venv python missing"
+    check = _load_mcp_runtime_check(lib_dir)
+    return check.verify_mcp_runtime(venv_python)
+
+
 def install_requirements(tausik_dir: str, lib_dir: str) -> bool:
     """Install requirements.txt into .tausik/venv/.
 
     Collects requirements from:
       1. lib_dir/requirements.txt (core)
       2. Future: vendor requirements
+
+    When requirements declare ``mcp``, runs a post-install smoke
+    (import + major in [1,2) + Server.list_tools). Failure returns False.
 
     Returns True if installation succeeded.
     """
@@ -210,13 +232,50 @@ def install_requirements(tausik_dir: str, lib_dir: str) -> bool:
             print(f"  pip install failed:\n{result.stderr}")
             return False
         print("  Dependencies installed successfully.")
-        return True
     except subprocess.TimeoutExpired:
         print("  pip install timed out (120s). Check your network connection.")
         return False
     except (FileNotFoundError, OSError) as e:
         print(f"  pip install error: {e}")
         return False
+
+    check = _load_mcp_runtime_check(lib_dir)
+    if not check.requirements_expect_mcp(req_file):
+        return True
+    ok, detail = check.verify_mcp_runtime(venv_python)
+    if ok:
+        print(f"  MCP runtime OK ({detail}).")
+        return True
+    print(f"  MCP runtime check failed: {detail}")
+    print(f"  {check.MCP_VENV_REMEDIATION}")
+    return False
+
+
+def provision_venv_with_mcp(tausik_dir: str, lib_dir: str) -> str:
+    """Create/reuse venv, install requirements, smoke mcp — recreate once if hollow.
+
+    Returns the venv python path. Raises SystemExit(1) on unrecovered failure.
+    """
+    check = _load_mcp_runtime_check(lib_dir)
+    venv_python = ensure_venv(tausik_dir)
+    if check.venv_scripts_look_broken(tausik_dir):
+        print("  Hollow venv detected (console scripts without importable mcp). Recreating...")
+        venv_dir = os.path.join(tausik_dir, "venv")
+        shutil.rmtree(venv_dir, ignore_errors=True)
+        venv_python = ensure_venv(tausik_dir)
+
+    if install_requirements(tausik_dir, lib_dir):
+        return venv_python
+
+    print("  Retrying with a clean venv...")
+    venv_dir = os.path.join(tausik_dir, "venv")
+    shutil.rmtree(venv_dir, ignore_errors=True)
+    venv_python = ensure_venv(tausik_dir)
+    if install_requirements(tausik_dir, lib_dir):
+        return venv_python
+
+    print(f"  REFUSED: {check.MCP_VENV_REMEDIATION}", file=sys.stderr)
+    raise SystemExit(1)
 
 
 def install_cli_wrapper(bootstrap_dir: str, tausik_dir: str, primary_ide: str = "claude") -> None:

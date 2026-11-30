@@ -1,8 +1,17 @@
 [English](../en/whats-new-1.16.md) | [Русский](../ru/whats-new-1.16.md)
 
-# TAUSIK 1.16.2: reliable Codex chat completion
+# TAUSIK 1.16.3: Cursor MCP venv harden after upgrade
 
 <!-- doc-map: reader=user; zone=release-notes -->
+
+## 1.16.3 — 2026-11-30
+
+After bootstrap or a tag upgrade, a hollow `.tausik/venv` or `mcp` major ≥ 2
+must not look like a Cursor credential problem. Bootstrap now fails closed when
+`mcp` 1.x with `Server.list_tools` is missing; `tausik doctor` runs a **Cursor
+MCP live probe** (parity with Kilo) and fails the same way. MCP server ImportError
+copy steers to venv repair — never an unpinned `pip install mcp`. Runbook:
+[cursor-mcp-error-after-upgrade.md](runbooks/cursor-mcp-error-after-upgrade.md).
 
 ## 1.16.2 — 2026-11-27
 
@@ -27,7 +36,7 @@ handling of bytecode belonging to WSL virtual environments.
 
 ## Upgrade
 
-Update your framework checkout to `v1.16.2`, then rerun bootstrap for your
+Update your framework checkout to `v1.16.3`, then rerun bootstrap for your
 configured hosts. Reload the IDE once to load updated MCP modules and skills.
 For a Codex-only checkout:
 

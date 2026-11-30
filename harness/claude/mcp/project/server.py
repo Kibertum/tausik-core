@@ -166,7 +166,14 @@ def main():
         from mcp.server.stdio import stdio_server
         from mcp.types import ListToolsResult, TextContent, Tool
     except ImportError:
-        print("Error: mcp package not installed. Run: pip install mcp", file=sys.stderr)
+        try:
+            from mcp_runtime_check import MCP_VENV_REMEDIATION as _mcp_fix
+        except Exception:  # noqa: BLE001 — stderr must still name the repair
+            _mcp_fix = (
+                "venv broken or wrong mcp major (need mcp>=1.0,<2 with Server.list_tools). "
+                "Fix: delete .tausik/venv then run: python bootstrap/bootstrap.py --ide cursor"
+            )
+        print(f"Error: {_mcp_fix}", file=sys.stderr)
         sys.exit(1)
 
     from handlers import handle_tool

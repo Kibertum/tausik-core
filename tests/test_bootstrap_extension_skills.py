@@ -99,7 +99,9 @@ def test_example_manifest_is_inert_until_explicitly_activated(
         pass
 
     monkeypatch.setattr(
-        subject, "ensure_venv", lambda _tausik_dir: (_ for _ in ()).throw(StopAfterVendorPolicy)
+        subject,
+        "provision_venv_with_mcp",
+        lambda _tausik_dir, _lib_dir: (_ for _ in ()).throw(StopAfterVendorPolicy),
     )
     monkeypatch.setattr(
         sys,

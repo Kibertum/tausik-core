@@ -37,6 +37,13 @@ counters не меняют ревизию содержимого.
 5. Сразу выполни **ту же** команду. `TOKEN_MISSING` → снова с шага 1;
    следуй `/commit` (или соответствующему skill), не открывай `memory_preflight.py`.
 
+### Cursor MCP Error после обновления
+
+Локальный `tausik-project` — stdio из project venv, не credential-поток. MCP
+Error / пропавшие tools / каскад `TOKEN_MISSING` после upgrade → чини venv
+(`tausik doctor` live probe), затем Reload Window. Не вызывай `mcp_auth`.
+Runbook: [`../en/runbooks/cursor-mcp-error-after-upgrade.md`](../en/runbooks/cursor-mcp-error-after-upgrade.md).
+
 ## Composite-транспорт Codex
 
 Codex может провести MCP-вызов через внешний инструмент `functions.exec`. В

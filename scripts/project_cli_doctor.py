@@ -171,15 +171,17 @@ def cmd_doctor(svc: ProjectService, args: Any) -> None:
     print("TAUSIK doctor — health check")
     print("=" * 40)
 
-    venv_dir = os.path.join(project_dir, ".tausik", "venv")
-    if os.path.isdir(venv_dir):
-        _print_ok("Python venv", venv_dir)
-    else:
-        _print_fail(
-            "Python venv",
-            "not found at .tausik/venv — run: python bootstrap/bootstrap.py",
-        )
+    from mcp_runtime_check import doctor_venv_mcp_status
+
+    venv_sev, venv_label, venv_detail = doctor_venv_mcp_status(project_dir)
+    if venv_sev == "ok":
+        _print_ok(venv_label, venv_detail)
+    elif venv_sev == "fail":
+        _print_fail(venv_label, venv_detail)
         failures += 1
+    else:
+        _print_warn(venv_label, venv_detail)
+        warnings += 1
 
     db = os.path.join(project_dir, ".tausik", "tausik.db")
     if _DB_PRE_SVC_EXISTS is False:

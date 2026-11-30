@@ -16,7 +16,14 @@ import sys
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "scripts"))
 
-from service_doctor_kilo import check_kilo_config, is_kilo_project, probe_mcp_server
+from mcp_stdio_probe import probe_mcp_server
+from service_doctor_kilo import check_kilo_config, is_kilo_project
+import service_doctor_kilo as _kilo_doctor
+
+
+def test_kilo_reexports_shared_stdio_probe():
+    """Doctor Kilo must keep using the shared probe module (Cursor parity)."""
+    assert _kilo_doctor.probe_mcp_server is probe_mcp_server
 
 
 def _server_py(tmp_path):

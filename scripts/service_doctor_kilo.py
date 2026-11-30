@@ -17,13 +17,10 @@ host would run.
 
 from __future__ import annotations
 
-import contextlib
-import json
 import os
-import subprocess
-import threading
 
 from jsonc_utils import load_jsonc as _load_jsonc
+from mcp_stdio_probe import probe_mcp_server
 
 # Same two paths bootstrap_kilo writes (Decision #120).
 _KILO_CONFIGS = (
@@ -35,7 +32,6 @@ _PROJECT_SERVER = "tausik-project"
 _RESTART_HINT = "then restart Kilo so it reloads MCP servers"
 _WS_VAR = "${workspaceFolder}"
 _PROBE_LABEL = "Kilo MCP live probe"
-_PROBE_TIMEOUT_S = 25.0
 
 
 def is_kilo_project(project_dir: str) -> bool:
@@ -124,89 +120,6 @@ def _validate_one(path: str, rel: str, project_dir: str) -> tuple[str, str, str]
         )
 
     return ("ok", label, f"valid — `{_PROJECT_SERVER}` MCP stanza parses, paths exist")
-
-
-def probe_mcp_server(
-    command: list[str],
-    project_dir: str,
-    timeout: float = _PROBE_TIMEOUT_S,
-    expected_name: str = _PROJECT_SERVER,
-) -> tuple[bool, str]:
-    """Run the configured MCP command and perform an initialize handshake.
-
-    Returns (ok, detail). This is the check that separates "the config parses"
-    from "the host can load the server": a dead spawn (wrong interpreter, a
-    variable the host never expands, a crashing server) answers here, where the
-    structural check cannot. The child is terminated before returning.
-    """
-    cmd = [str(c).replace(_WS_VAR, project_dir) for c in command]
-    request = json.dumps(
-        {
-            "jsonrpc": "2.0",
-            "id": 1,
-            "method": "initialize",
-            "params": {
-                "protocolVersion": "2024-11-05",
-                "capabilities": {},
-                "clientInfo": {"name": "tausik-doctor", "version": "1"},
-            },
-        }
-    )
-    try:
-        proc = subprocess.Popen(
-            cmd,
-            stdin=subprocess.PIPE,
-            stdout=subprocess.PIPE,
-            stderr=subprocess.DEVNULL,
-            text=True,
-            encoding="utf-8",
-            errors="replace",
-            cwd=project_dir,
-        )
-    except OSError as e:
-        return False, f"spawn failed: {e}"
-
-    try:
-        if proc.stdin is None or proc.stdout is None:
-            raise OSError("pipes unavailable")
-        proc.stdin.write(request + "\n")
-        proc.stdin.flush()
-    except Exception as e:  # noqa: BLE001 — a broken pipe is a probe finding
-        with contextlib.suppress(Exception):
-            proc.terminate()
-            proc.wait(timeout=5)
-        return False, f"failed to send initialize: {e}"
-
-    box: dict[str, str] = {}
-
-    def _read() -> None:
-        try:
-            box["line"] = proc.stdout.readline()  # type: ignore[union-attr]
-        except Exception as e:  # noqa: BLE001 — a dead pipe is a probe finding
-            box["error"] = str(e)
-
-    reader = threading.Thread(target=_read, daemon=True)
-    reader.start()
-    reader.join(timeout)
-    with contextlib.suppress(Exception):
-        proc.terminate()
-        proc.wait(timeout=5)
-
-    line = box.get("line", "")
-    if not line.strip():
-        if "error" in box:
-            return False, f"no initialize response (read error: {box['error']})"
-        return False, f"no initialize response within {timeout:.0f}s"
-    try:
-        resp = json.loads(line)
-        info = resp["result"]["serverInfo"]
-        name = str(info.get("name", ""))
-        version = str(info.get("version", "?"))
-    except Exception as e:  # noqa: BLE001 — malformed reply is a finding
-        return False, f"unreadable initialize response: {e}: {line[:120]!r}"
-    if name != expected_name:
-        return False, f"unexpected server name {name!r} (expected {expected_name!r})"
-    return True, f"initialize handshake OK ({name} {version})"
 
 
 def _probe_finding(path: str, project_dir: str) -> tuple[str, str, str]:

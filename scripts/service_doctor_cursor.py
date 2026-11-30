@@ -1,4 +1,4 @@
-"""Cursor-specific doctor rows — MCP surface tax on the same plan budget."""
+"""Cursor-specific doctor rows — MCP surface tax + live stdio probe."""
 
 from __future__ import annotations
 
@@ -6,8 +6,13 @@ import json
 from pathlib import Path
 import shutil
 
+from mcp_runtime_check import MCP_VENV_REMEDIATION, verify_mcp_runtime
+from mcp_stdio_probe import probe_mcp_server
+
 #: Servers bootstrap may install for TAUSIK. Anything else is "extra" MCP.
 _TAUSIK_MCP_NAMES = frozenset({"tausik-project", "codebase-rag", "tausik-brain"})
+_PROBE_LABEL = "Cursor MCP live probe"
+_RESTART_HINT = "then toggle the MCP server off/on or Reload Window"
 
 
 def _binds_path(value: str, expected: Path, workspace_form: str) -> bool:
@@ -20,12 +25,46 @@ def _binds_path(value: str, expected: Path, workspace_form: str) -> bool:
         return False
 
 
-def check_cursor_mcp_surface(project_dir: str) -> list[tuple[str, str, str]]:
-    """Warn when non-TAUSIK MCP servers share Cursor's per-turn tool budget.
+def _live_probe_rows(project_dir: str, entry: dict) -> list[tuple[str, str, str]]:
+    """FAIL when the configured tausik-project command cannot serve MCP."""
+    command = str(entry.get("command") or "").replace("${workspaceFolder}", project_dir)
+    args = entry.get("args")
+    if not isinstance(args, list) or not all(isinstance(a, str) for a in args):
+        return [
+            (
+                "fail",
+                _PROBE_LABEL,
+                f"args unreadable for probing — {MCP_VENV_REMEDIATION}",
+            )
+        ]
+    resolved_args = [a.replace("${workspaceFolder}", project_dir) for a in args]
+    runtime_ok, runtime_detail = verify_mcp_runtime(command)
+    if not runtime_ok:
+        return [
+            (
+                "fail",
+                _PROBE_LABEL,
+                f"{runtime_detail} — {MCP_VENV_REMEDIATION}",
+            )
+        ]
+    ok, detail = probe_mcp_server([command, *resolved_args], project_dir)
+    if ok:
+        return [("ok", _PROBE_LABEL, f"{detail}; {runtime_detail}")]
+    return [
+        (
+            "fail",
+            _PROBE_LABEL,
+            f"{detail} — static mcp.json is not enough; {MCP_VENV_REMEDIATION} {_RESTART_HINT}",
+        )
+    ]
 
-    Silent on non-Cursor projects (no `.cursor/mcp.json`). Does not claim we
-    can meter third-party token use — only that extra advertise lists cost the
-    same subscription.
+
+def check_cursor_mcp_surface(project_dir: str) -> list[tuple[str, str, str]]:
+    """Warn on extra MCP advertise tax; FAIL when live tausik-project probe dies.
+
+    Silent on non-Cursor projects (no `.cursor/mcp.json`). Structural path checks
+    alone never claim OK for tausik-project — a live initialize handshake must
+    succeed (parity with Kilo).
     """
     cursor_mcp = Path(project_dir) / ".cursor" / "mcp.json"
     if not cursor_mcp.is_file():
@@ -52,6 +91,7 @@ def check_cursor_mcp_surface(project_dir: str) -> list[tuple[str, str, str]]:
             )
         ]
     broken: list[str] = []
+    project_entry: dict | None = None
     if "tausik-project" not in servers:
         broken.append("tausik-project: managed server is missing")
     for name in sorted(_TAUSIK_MCP_NAMES & set(servers)):
@@ -91,6 +131,7 @@ def check_cursor_mcp_surface(project_dir: str) -> list[tuple[str, str, str]]:
         if not (Path(resolved_command).is_file() or shutil.which(resolved_command)):
             broken.append(f"{name}: command is not executable")
         if name == "tausik-project":
+            project_entry = entry
             env = entry.get("env")
             if not isinstance(env, dict) or env.get("TAUSIK_ENFORCE_EXECUTION_LEASE") != "1":
                 broken.append("tausik-project: execution-lease enforcement is not enabled")
@@ -101,7 +142,7 @@ def check_cursor_mcp_surface(project_dir: str) -> list[tuple[str, str, str]]:
             (
                 "warn",
                 "Cursor MCP transport",
-                "; ".join(broken) + " â€” rerun bootstrap --ide cursor",
+                "; ".join(broken) + " — rerun bootstrap --ide cursor",
             )
         ]
     from hooks.cursor_capability import cursor_preflight_hooks_ready
@@ -114,17 +155,25 @@ def check_cursor_mcp_surface(project_dir: str) -> list[tuple[str, str, str]]:
                 "hook/config attestation is missing or stale — rerun bootstrap --ide cursor",
             )
         ]
+
+    findings: list[tuple[str, str, str]] = []
+    if project_entry is not None:
+        findings.extend(_live_probe_rows(project_dir, project_entry))
+        if any(sev == "fail" for sev, _, _ in findings):
+            return findings
+
     names = sorted(str(k) for k in servers)
     extras = [n for n in names if n not in _TAUSIK_MCP_NAMES]
     if not extras:
-        return [
+        findings.append(
             (
                 "ok",
                 "Cursor MCP surface",
                 f"{len(names)} TAUSIK server(s) — no extra MCP advertise tax detected",
             )
-        ]
-    return [
+        )
+        return findings
+    findings.append(
         (
             "warn",
             "Cursor MCP surface",
@@ -136,4 +185,5 @@ def check_cursor_mcp_surface(project_dir: str) -> list[tuple[str, str, str]]:
                 "`~/.cursor/mcp.json`). TAUSIK cannot meter third-party MCP token use."
             ),
         )
-    ]
+    )
+    return findings

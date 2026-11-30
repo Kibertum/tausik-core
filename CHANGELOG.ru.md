@@ -11,6 +11,18 @@
 
 ## [Unreleased]
 
+## [1.16.3] — 2026-11-30
+
+### Исправлено
+
+- Bootstrap больше не считается успешным, если `.tausik/venv` не импортирует
+  `mcp` 1.x с `Server.list_tools`. Пустые обёртки Scripts пересоздаются; сбой
+  pip или smoke завершает bootstrap с ненулевым кодом и remediation починки
+  venv (без подсказки про credential UI хоста).
+- `tausik doctor` делает **живой** stdio initialize-probe для Cursor (паритет с
+  Kilo) и падает, если `mcp` отсутствует или major ≥ 2; текст ImportError MCP
+  сервера ведёт к починке venv, а не к голому `pip install mcp`.
+
 ## [1.16.2] — 2026-11-27
 
 ### Исправлено

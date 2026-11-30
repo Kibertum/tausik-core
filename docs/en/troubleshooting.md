@@ -25,6 +25,16 @@ path). Exit code 2 = API never returns cache fields; exit code 1 =
 See [architecture.md](architecture.md) "Prompt Caching" section for the
 cacheable-surface list and which edits rewrite the prefix.
 
+## Cursor MCP Error / credential prompt after upgrade
+
+| Symptom | Diagnosis | Fix |
+|---|---|---|
+| Cursor MCP Error + credential/Authenticate UI for `tausik-project` | Hollow `.tausik/venv` or `mcp` major ≥ 2; stderr used to say `pip install mcp` | `tausik doctor` (live probe FAIL) → recreate venv / `pip install 'mcp>=1.0.0,<2.0.0'` → Reload Window. Never `mcp_auth`. |
+| Agent `TOKEN_MISSING` on commit/push while MCP tools missing | Preflight needs MCP; stdio server never started | Same as above; then re-issue `tausik_memory_preflight`. |
+| Doctor green on “Cursor MCP surface” but UI still Error | Static `mcp.json` only — live probe is the real check | Upgrade to a build with Cursor live probe; run `tausik doctor` again. |
+
+Runbook: [cursor-mcp-error-after-upgrade.md](runbooks/cursor-mcp-error-after-upgrade.md).
+
 ## Stale MCP modules (silent hangs)
 
 Symptom: `tausik_verify` or `tausik_task_done` never returns. CLI works
