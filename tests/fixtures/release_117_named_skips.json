@@ -1,0 +1,8 @@
+{
+  "tests.test_bootstrap_extension_skills::test_no_recommendation_is_a_phantom": "skills-official/ is gitignored and absent; resolvable set is partial",
+  "tests.test_cursor_governance::test_cursor_capability_accepts_same_project_short_path_but_rejects_drift": "Windows short path aliases",
+  "tests.test_doc_cross_claims::test_a_prose_claim_holds_on_every_page[en/whats-new-1.17.md-no-notion-_notion_lines-presents Notion as a current capability (it left in 1.9; history and examples are fine)]": "release notes are history by definition",
+  "tests.test_doc_cross_claims::test_a_prose_claim_holds_on_every_page[en/whats-new-1.17.md-two-stores-_third_store_lines-counts a third knowledge store \\u2014 the host's auto-memory is an ADDRESS, not a store, and an agent that reads otherwise writes project knowledge into it]": "release notes are history by definition",
+  "tests.test_doc_cross_claims::test_a_prose_claim_holds_on_every_page[ru/whats-new-1.17.md-no-notion-_notion_lines-presents Notion as a current capability (it left in 1.9; history and examples are fine)]": "release notes are history by definition",
+  "tests.test_doc_cross_claims::test_a_prose_claim_holds_on_every_page[ru/whats-new-1.17.md-two-stores-_third_store_lines-counts a third knowledge store \\u2014 the host's auto-memory is an ADDRESS, not a store, and an agent that reads otherwise writes project knowledge into it]": "release notes are history by definition"
+}

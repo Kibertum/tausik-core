@@ -80,7 +80,14 @@ byte for byte, and a machine checks that equality, not a memory.
    SHA, verifies that the Linux matrix JUnit contains exactly 38 passing tests
    and covers all ten required journeys, verifies an empty Ruff JSON report
    against the trusted lint configuration, and ratchets the Linux full-suite JUnit
-   report at 14,444 collected, 14,291 passed, and at most 167 skipped tests.
+   report at 14,444 collected, 14,291 passed, and a baseline ceiling of 167
+   skipped tests. The owner-approved 1.17 allowance covers six exact new
+   testcase identities and reasons: four historical release-page claims,
+   one Windows short-path case, and the optional official-registry guard.
+   Each can contribute at most one allowance; other skipped cases remain
+   subject to the 167 ceiling. Changed reasons, unknown identities and
+   duplicates cannot enlarge the allowance. Raw JUnit counts remain intact;
+   the case/pass floors and zero-failure rule are unchanged.
    The 1.16 skip delta is exactly four history-only claims on the new bilingual
    release pages and two Windows-only WSL bytecode cases; previous skipped cases
    are unchanged, as proved against the successful 1.15 qualification JUnit.

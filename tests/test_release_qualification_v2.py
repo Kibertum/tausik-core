@@ -596,6 +596,55 @@ def test_failed_lane_junit_names_the_failure_without_becoming_evidence():
     )
 
 
+@pytest.mark.parametrize(
+    ("mutation", "valid"),
+    [
+        ("none", True),
+        ("became-passing", True),
+        ("extra", False),
+        ("reason", False),
+        ("identity", False),
+        ("duplicate", False),
+        ("failure", False),
+        ("custom-ceiling", False),
+    ],
+)
+def test_full_lane_named_allowance_keeps_unknown_and_invalid_evidence_refused(mutation, valid):
+    import xml.etree.ElementTree as ET
+
+    # Exact identities/reasons captured from qualification run 47629780831.
+    named = json.loads((ROOT / "tests/fixtures/release_117_named_skips.json").read_text())
+    suite = ET.fromstring(_lane_report(14_292, 167))
+    added = []
+    for identity, reason in named.items():
+        classname, name = identity.split("::", 1)
+        case = ET.SubElement(suite, "testcase", classname=classname, name=name)
+        ET.SubElement(case, "skipped", message=reason)
+        added.append(case)
+    if mutation == "became-passing":
+        added[0].remove(added[0].find("skipped"))
+    elif mutation == "extra":
+        ET.SubElement(ET.SubElement(suite, "testcase", name="unexpected"), "skipped")
+    elif mutation == "reason":
+        added[0].find("skipped").set("message", "different reason")
+    elif mutation == "identity":
+        added[0].set("name", "unexpected identity")
+    elif mutation == "duplicate":
+        suite.append(ET.fromstring(ET.tostring(added[0])))
+    elif mutation == "failure":
+        ET.SubElement(suite[0], "failure", message="failure despite sufficient passing count")
+    report = ET.tostring(suite)
+    kwargs = {"maximum_skips": 166} if mutation == "custom-ceiling" else {}
+    if valid:
+        assert (
+            qualification.junit.validate_lane_report(report, **kwargs)
+            == hashlib.sha256(report).hexdigest()
+        )
+    else:
+        with pytest.raises(qualification.junit.JunitEvidenceError):
+            qualification.junit.validate_lane_report(report, **kwargs)
+
+
 def test_workflow_keeps_candidate_unprivileged_and_verifier_protected():
     import yaml
 

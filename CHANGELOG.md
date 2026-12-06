@@ -13,6 +13,10 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Consumer startup and verification
 
+- Release qualification retains the 167 baseline skip ceiling and accepts only
+  six owner-approved 1.17 testcase/reason pairs above it; raw counts, passing
+  floors and refusal of failures remain intact.
+
 - The documentation hook accepts explicit `--skip-test-count` for checks across
   environments, preserving its strict default and release qualification ratchets.
 

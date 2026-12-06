@@ -186,6 +186,64 @@ def validate_lint_report(report: bytes) -> str:
     return hashlib.sha256(report).hexdigest()
 
 
+# Owner-approved 1.17 allowance: exact new testcase identities AND exact reasons.
+# Baseline ceiling, passing/case floors and zero-failure rule remain unchanged.
+_RELEASE_117_NAMED_SKIP_ALLOWANCE = {
+    "tests.test_bootstrap_extension_skills::test_no_recommendation_is_a_phantom": "skills-official/ "
+    "is gitignored "
+    "and absent; "
+    "resolvable set "
+    "is partial",
+    "tests.test_cursor_governance::test_cursor_capability_accepts_same_project_short_path_but_rejects_drift": "Windows "
+    "short "
+    "path "
+    "aliases",
+    "tests.test_doc_cross_claims::test_a_prose_claim_holds_on_every_page[en/whats-new-1.17.md-no-notion-_notion_lines-presents Notion as a current capability (it left in 1.9; history and examples are fine)]": "release "
+    "notes "
+    "are "
+    "history "
+    "by "
+    "definition",
+    "tests.test_doc_cross_claims::test_a_prose_claim_holds_on_every_page[en/whats-new-1.17.md-two-stores-_third_store_lines-counts a third knowledge store \\u2014 the host's auto-memory is an ADDRESS, not a store, and an agent that reads otherwise writes project knowledge into it]": "release "
+    "notes "
+    "are "
+    "history "
+    "by "
+    "definition",
+    "tests.test_doc_cross_claims::test_a_prose_claim_holds_on_every_page[ru/whats-new-1.17.md-no-notion-_notion_lines-presents Notion as a current capability (it left in 1.9; history and examples are fine)]": "release "
+    "notes "
+    "are "
+    "history "
+    "by "
+    "definition",
+    "tests.test_doc_cross_claims::test_a_prose_claim_holds_on_every_page[ru/whats-new-1.17.md-two-stores-_third_store_lines-counts a third knowledge store \\u2014 the host's auto-memory is an ADDRESS, not a store, and an agent that reads otherwise writes project knowledge into it]": "release "
+    "notes "
+    "are "
+    "history "
+    "by "
+    "definition",
+}
+
+
+def _named_skip_allowance(cases: list[ET.Element]) -> int:
+    seen: set[str] = set()
+    matched: set[str] = set()
+    for case in cases:
+        key = case.get("classname", "") + "::" + case.get("name", "")
+        if key not in _RELEASE_117_NAMED_SKIP_ALLOWANCE:
+            continue
+        if key in seen:
+            raise JunitEvidenceError("duplicate named allowance testcase")
+        seen.add(key)
+        skipped = case.find("skipped")
+        if (
+            skipped is not None
+            and skipped.get("message", "") == _RELEASE_117_NAMED_SKIP_ALLOWANCE[key]
+        ):
+            matched.add(key)
+    return len(matched)
+
+
 def validate_lane_report(
     report: bytes,
     *,
@@ -204,11 +262,25 @@ def validate_lane_report(
     )
     skipped = sum(case.find("skipped") is not None for case in cases)
     passed = len(cases) - failed - skipped
-    if failed or len(cases) < minimum_cases or passed < minimum_passes or skipped > maximum_skips:
+    allowance = 0
+    if (minimum_cases, minimum_passes, maximum_skips) == (
+        FULL_LANE_MINIMUM_CASES,
+        FULL_LANE_MINIMUM_PASSES,
+        FULL_LANE_MAXIMUM_SKIPS,
+    ):
+        allowance = _named_skip_allowance(cases)
+    counted_skips = skipped - allowance
+    if (
+        failed
+        or len(cases) < minimum_cases
+        or passed < minimum_passes
+        or counted_skips > maximum_skips
+    ):
         raise JunitEvidenceError(
             "CI lane did not execute the required passing test floor "
             f"(cases={len(cases)} passed={passed} failed={failed} skipped={skipped}; "
             f"need cases>={minimum_cases} passed>={minimum_passes} "
-            f"skipped<={maximum_skips} failed==0)"
+            f"baseline_skipped={counted_skips} named_allowance={allowance}; "
+            f"baseline_skipped<={maximum_skips} failed==0)"
         )
     return hashlib.sha256(report).hexdigest()
