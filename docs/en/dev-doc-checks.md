@@ -2,6 +2,13 @@
 
 # Developer doc checks (v14-doc-automation)
 
+For checks across environments with different collection counts, run
+`python scripts/hooks/check_docs.py --skip-test-count`. The hook forwards the
+generator's existing option while retaining all declared-constant and other
+documentation checks. Without this option, the recorded test-count floor is
+still enforced. Release qualification independently checks its signed suite
+counts and skip limits; this option does not change those ratchets.
+
 <!-- doc-map: reader=maintainer; zone=quality -->
 
 Tooling that keeps the documentation honest with the codebase. All

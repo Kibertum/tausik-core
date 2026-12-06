@@ -27,7 +27,9 @@ HOOK = REPO / "scripts" / "hooks" / "check_docs.py"
 CROSSCUTTING_SCOPE = ["scripts/", "docs/"]
 
 
-def _run(cwd: Path, env_extra: dict[str, str] | None = None) -> subprocess.CompletedProcess:
+def _run(
+    cwd: Path, env_extra: dict[str, str] | None = None, *, skip_test_count=False
+) -> subprocess.CompletedProcess:
     env = {**os.environ, "PYTHONIOENCODING": "utf-8"}
     if env_extra:
         env.update(env_extra)
@@ -35,7 +37,7 @@ def _run(cwd: Path, env_extra: dict[str, str] | None = None) -> subprocess.Compl
     # arrows) doesn't crash decode on Windows where the parent's locale would
     # otherwise default to cp1252.
     return subprocess.run(
-        [str(PYTHON), str(HOOK)],
+        [str(PYTHON), str(HOOK), *(["--skip-test-count"] if skip_test_count else [])],
         cwd=str(cwd),
         capture_output=True,
         text=True,
@@ -48,12 +50,17 @@ def _run(cwd: Path, env_extra: dict[str, str] | None = None) -> subprocess.Compl
 class TestRealRepoSync:
     def test_exit_0_when_in_sync(self):
         # AC-1: live repo's constants.json should match — pre-checked by /start
-        r = _run(REPO)
+        # Like CI's generator check, compare declared constants across environments.
+        # The generator's strict floor remains the default and has its own regressions.
+        r = _run(REPO, skip_test_count=True)
         assert r.returncode == 0, r.stderr
 
 
 class TestDriftDetected:
-    def test_drifted_json_returns_1(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    @pytest.mark.parametrize("skip_test_count", [False, True])
+    def test_drifted_json_returns_1(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, skip_test_count
+    ):
         """Build a tiny TAUSIK-shaped tree with a stale constants.json."""
         # Layout
         (tmp_path / "pyproject.toml").write_text('[project]\nname = "x"\nversion = "9.9.9"\n')
@@ -75,7 +82,7 @@ class TestDriftDetected:
             json.dumps({"tausik_version": "0.0.0", "schema_version": 1}, indent=2)
         )
 
-        r = _run(tmp_path)
+        r = _run(tmp_path, skip_test_count=skip_test_count)
         assert r.returncode == 1
         assert "drift" in (r.stderr + r.stdout).lower()
 

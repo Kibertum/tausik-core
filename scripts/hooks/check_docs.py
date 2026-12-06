@@ -14,6 +14,7 @@ external repos: missing ``pyproject.toml`` → exit 0 with a SKIP message
 
 from __future__ import annotations
 
+import argparse
 import os
 import subprocess
 import sys
@@ -29,6 +30,13 @@ def _find_repo_root(start: Path) -> Path | None:
 
 
 def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description="Check generated documentation constants.")
+    parser.add_argument(
+        "--skip-test-count",
+        action="store_true",
+        help="Ignore environment-dependent collection counts; retain declared-constant checks.",
+    )
+    args = parser.parse_args(argv)
     # hook-stderr-encoding-locale-dependent: this hook's messages contain
     # non-ASCII, and their readability must not depend on how it was
     # launched. Local import: hooks/ is sys.path[0] only when run as a script.
@@ -54,7 +62,12 @@ def main(argv: list[str] | None = None) -> int:
         return 0
 
     proc = subprocess.run(
-        [sys.executable, str(gen), "--check"],
+        [
+            sys.executable,
+            str(gen),
+            "--check",
+            *(["--skip-test-count"] if args.skip_test_count else []),
+        ],
         cwd=str(root),
         capture_output=True,
         text=True,

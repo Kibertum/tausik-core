@@ -13,6 +13,9 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Consumer startup and verification
 
+- The documentation hook accepts explicit `--skip-test-count` for checks across
+  environments, preserving its strict default and release qualification ratchets.
+
 - HTTP verification consumes bounded POST bodies before replying to unknown
   routes, preventing Windows connection resets; stalled reads return 408.
 - Verification artifacts use the service's configured state directory rather
