@@ -846,24 +846,23 @@ class TestCustomGateValidation:
         gate = {"command": "vendor/bin/phpstan analyse src/"}
         assert _validate_custom_gate("php-check", gate) is None
 
-    def test_exe_suffix_stripped_on_windows(self, monkeypatch):
-        """Windows fix: a configured python.exe path validates as 'python'."""
-        import project_config
+    @pytest.mark.parametrize(
+        "platform,command,accepted",
+        [
+            ("nt", "backend/.venv/Scripts/python.exe -m pytest", True),
+            ("posix", "python.exe -m pytest", False),
+        ],
+    )
+    def test_exe_suffix_is_windows_only(self, monkeypatch, platform, command, accepted):
+        """Simulate the SUT platform without changing pytest/pathlib's OS."""
+        from types import SimpleNamespace
+        import gate_command_policy
 
-        monkeypatch.setattr(project_config.os, "name", "nt")
-        gate = {"command": "backend/.venv/Scripts/python.exe -m pytest"}
-        assert _validate_custom_gate("py-win", gate) is None
-
-    def test_exe_suffix_not_stripped_on_posix(self, monkeypatch):
-        """Negative scenario: on POSIX the .exe suffix is NOT stripped, so a
-        bogus 'python.exe' executable is correctly rejected (no Windows leniency
-        leaking onto other platforms)."""
-        import project_config
-
-        monkeypatch.setattr(project_config.os, "name", "posix")
-        gate = {"command": "python.exe -m pytest"}
-        err = _validate_custom_gate("py-posix", gate)
-        assert err is not None and "python.exe" in err
+        monkeypatch.setattr(gate_command_policy, "os", SimpleNamespace(name=platform))
+        err = _validate_custom_gate("py-platform", {"command": command})
+        assert (err is None) is accepted
+        if not accepted:
+            assert "python.exe" in err
 
     def test_load_gates_skips_malicious_custom(self):
         cfg = {

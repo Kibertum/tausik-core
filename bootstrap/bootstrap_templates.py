@@ -12,6 +12,7 @@ from bootstrap_governance import write_generated_rules as write_generated_rules
 from bootstrap_templates_tiers import (
     FULL_TIER_NOTE,
     COMPACTION_CONTRACT,
+    CORE_TASK_OPERATIONS,
     MINIMAL_COMMANDS,
     MINIMAL_COMPACTION,
     MINIMAL_MEMORY,
@@ -41,8 +42,8 @@ HARD_CONSTRAINTS = """## Hard Constraints
 - **QG-2 Implementation Gate (Verify-First v1.4).** Heavy gates (pytest, tsc, cargo, phpstan, …) live on a separate `verify` step. Sequence: run `tausik verify --task <slug>` once everything is in place — it caches a green; then `task done --ac-verified` looks the cache up and closes the task in milliseconds. If the cache is missing or stale → `task done` blocks with the explicit remediation command. Opt-out for CI: `.tausik/config.json` → `{ "task_done": { "auto_verify": true } }` (legacy inline behavior).
 - **No commit without gates, and verification is PROPORTIONATE to the change.** Gates run automatically — fix blocking failures before committing. Run the scoped `verify` for what you touched; the full suite belongs in CI and at the release gate, not after every local step. A test asserts behaviour — never a number in a document, never that a generated file is fresh (whatever moves its source regenerates it). One test that goes red on the defect beats a suite that goes red on bookkeeping.
 - **No direct DB access.** MCP tools and the CLI keep the projections and the audit trail in step; raw SQLite writes go past both.
-- **Don't guess CLI arguments.** Run `.tausik/tausik <cmd> --help` or read the CLI reference.
-- **MCP-first.** Prefer MCP tools (`tausik_*`) over CLI when equivalent.
+- **Don't guess CLI arguments.** Use the basic calls below directly. Consult the tool schema or one targeted CLI help only for an uncovered operation or a specific parameter error; retain the resolved syntax in context.
+- **MCP-first.** Use available MCP tools (`tausik_*`); CLI is the fallback when MCP is unavailable/stale or the owner explicitly requests CLI.
 - **Git: ask before commit/push.**
 - **Max 500 lines per file.** Filesize gate warns. Exceptions: tests, generated code.
 - **Continuous logging.** Run `task log <slug> "message"` after every meaningful step. (SENAR Rule 9.4)
@@ -69,9 +70,7 @@ CODE_STYLE = """## Code Style
 
 WORKFLOW = """## Workflow
 
-`start → plan → task → [review | test] → commit → end`
-
-**Cost-aware model selection:** `tausik suggest-model <complexity>` recommends a model; `task start` prints the same recommendation for the task at hand. Persist a default with `tausik config set model_profile <slug>`.
+`start → plan → task → [review | test] → commit → end`. Model hint: `tausik suggest-model <complexity>`; default: `tausik config set model_profile <slug>`.
 """
 
 MEMORY = """## Memory (choose the destination by what the fact is about, not by where you are)
@@ -82,23 +81,19 @@ MEMORY = """## Memory (choose the destination by what the fact is about, not by 
 | **Shared knowledge** (`memory add --global`) | `~/.tausik-knowledge/knowledge.db`, read back in every project as *Shared knowledge — from other projects* | "The tool is built this way": a gotcha of a library, a platform habit, a fact true outside this repository. Not redacted — never a secret or a client name |
 | **Agent auto-memory** | host-specific (e.g. `~/.claude/...`) | "This is how I like to work": the user's own preferences and cross-project habits — never a fact about a project |
 
-**Memory-first recall (hard rule).** Before asking the user for — or guessing — an established
-project fact (hosts, environments, where credentials live, paths, service URLs, prior decisions),
-the recorded answer is in `memory_search` / `decisions_list`; asking for something already recorded is a
-process violation. Record durable environment facts as `context` so future sessions inherit them.
+**Memory-first recall (hard).** Search `memory_search` / `decisions_list` before asking or guessing established hosts,
+environments, credentials, paths, URLs or decisions; skipping recall is a process violation. Store environment facts as `context`.
 
-**Routing litmus (hard).** *Would another agent, in another tool, need this to work on THIS
-project?* → `memory add`. *Is it true beyond this project — of the tool, the platform, the library?*
-→ `memory add --global`. Not your host's own memory (`~/.claude/**/memory/`, `.cursor/rules/`,
+**Routing litmus (hard).** Project facts → `memory add`; cross-project tool/library facts → `memory add --global`.
+Project facts belong in project memory rather than private host or cloud memory. Foreign sinks (`~/.claude/**/memory/`, `.cursor/rules/`,
 `.windsurf/rules/`, `.github/copilot-instructions.md`, `.github/instructions/`, `.clinerules`, `.roo/rules/`,
-`.continue/rules/`, `.aider*` — blocked by the `memory_route` gate); a cloud-side memory writes no
-file for any gate to see, so there this line is the only enforcement. Skills that need persistent
-data respect `CLAUDE_PLUGIN_DATA` when set, else `.tausik/plugin_data/`.
+`.continue/rules/`, `.aider*`) are blocked by `memory_route`; cloud memory has no file interception.
+Plugins use `CLAUDE_PLUGIN_DATA` when set, else `.tausik/plugin_data/`.
 """
 
 SENAR_RULES = """## SENAR Rules Compliance
 
-TAUSIK enforces these rules. Violating them triggers warnings or hard blocks.
+QG-0/QG-2 are service gates. Rule 1 follows the actual deployment notice; without interception it is an agent instruction.
 
 | Rule | Purpose | Enforcement |
 |---|---|---|
@@ -112,55 +107,34 @@ TAUSIK enforces these rules. Violating them triggers warnings or hard blocks.
 | Rule 9.3 Checkpoint | calls since the last handoff, derived from the ledger | Signal (never blocks) |
 | Rule 9.4 Dead Ends + Logging | Document failed approaches, log progress | Instruction |
 
-> **Where "Hard" is hard.** Rule 1 is a process gate only on a host where TAUSIK deployed a real-time mechanism; the notice at the top of this file states which case this host is in, derived from what bootstrap actually wrote. Where it is not deployed, Rule 1 is enforced by the agent reading this line — because TAUSIK generates no payload for that host, NOT because the host cannot accept one; only the first claim is ours to make. The rest hold everywhere: QG-0 and QG-2 live in the `tausik-project` MCP server and the CLI; the session limit lives there too, as a signal that never blocks. For a process-level Rule 1 without a mechanism, route writes through `tausik_task_start` / `tausik_task_done_v2` and treat raw file edits as non-conformant in review.
-
-Full rule set: [SENAR v1.5](https://senar.tech).
 """
 
 
 def build_commands_section() -> str:
-    """The command list, with its own COUNT rather than a hand-picked subset.
-
-    The subset named nine of {total} commands, and the eighteen it omitted were
-    ones an agent had no way to learn about — measured in session #233, where
-    they simply went unused. Listing all of them is not the fix either: this text
-    is re-sent to the agent on every turn and is held to a line budget for that
-    reason.
-
-    So the count is stated, `--help` is named, and the nine that carry the
-    workflow stay. The count is DERIVED from the parser: a hand-typed number
-    would be wrong the first time a command is added, and wrong silently.
-    """
+    """Shared MCP recipes and executable CLI fallbacks for routine work."""
     from route_map import cli_commands
 
     total = len(cli_commands())
-    # Absence, not a guess: if the parser could not be read, say so rather than
-    # printing a number nobody measured.
-    how_many = f"{total} commands" if total else "the full set"
-    # Seven, not nine, and the two dropped (`task list`, `search`) are named in
-    # the workflow section above — so the line spent introducing `--help` is paid
-    # for rather than added. This text is re-sent every turn and the generated
-    # file is held to 80-180 lines; growing it to advertise discoverability
-    # would have been self-defeating.
-    #
-    # `graph` was added at exactly 180 lines, so it was PAID FOR, not appended:
-    # `verify` and `task done` now share one line. They were always one act —
-    # QG-2 is "gates, then close" — and the chained form is also the shape the
-    # tool-choice nudge names as a legitimate reason to stay in the shell.
-    return f"""## Commands Quick Reference
+    how_many = f"{total} commands" if total else "The full command set"
+    return (
+        CORE_TASK_OPERATIONS
+        + f"""## CLI fallback
 
-Seven carry the workflow; {how_many} exist — `.tausik/tausik --help` lists them.
+{how_many}; targeted `.tausik/tausik <command> --help` is for uncovered operations.
 
 ```bash
 .tausik/tausik status                          # project overview + warnings
-.tausik/tausik task start <slug>               # activate (QG-0 enforced)
+.tausik/tausik task add "<title>" --slug <slug> --goal "<goal>" --acceptance-criteria "<criteria>"
+.tausik/tausik task show <slug> --package       # inspect goal, criteria and scope
+.tausik/tausik task start <slug> --package     # activate and load bound context
 .tausik/tausik verify --task <slug> && .tausik/tausik task done <slug> --ac-verified  # QG-2
-.tausik/tausik task log <slug> "message"       # log progress
-.tausik/tausik dead-end "approach" "reason"    # document failure (used 0 times in 5,966 calls)
-.tausik/tausik symbol <name>                   # a definition, its file:line and callers
-.tausik/tausik graph show <path>               # what this file changes with, and on what evidence
+.tausik/tausik task log <slug> "<evidence>"    # log progress
+.tausik/tausik dead-end "approach" "reason"    # document failure
+.tausik/tausik symbol <name>                   # definition and callers
+.tausik/tausik graph show <path>               # change relationships and evidence
 ```
 """
+    )
 
 
 COMMANDS = build_commands_section()
@@ -200,16 +174,12 @@ Servers: `tausik-project`, optional `codebase-rag`.
 
 """
 
-MULTIMODEL_NOTE = """## Are you a non-Claude agent? (GPT-5.5, Composer, Codex, OpenCode, Gemini …)
+MULTIMODEL_NOTE = """## Are you a non-Claude agent?
 
-TAUSIK is model-agnostic, but the surface you actually use differs from Claude Code:
-
-- **MCP tools first.** Every quality gate (QG-0, QG-2, dead-end tracking) and the session signals is enforced inside the `tausik-project` MCP server. Calling MCP tools gives you the same hard guarantees Claude Code gets. Bash CLI is a fallback only when MCP is unreachable.
-- **Slash commands may not exist.** If your host doesn't expand `/start`, `/plan`, `/ship`, `/end`, open the matching `harness/skills/<name>/SKILL.md` and execute its numbered steps. Skills are written as procedures, not host-specific magic.
-- **PreToolUse hooks may not be deployed here.** The notice at the top of this file says whether they are, counted from this host's profile. Where they are not, `task_gate.py` does not protect Rule 1 ("no code without a task") and you self-enforce: always call `tausik_task_start` (or `tausik_task_quick`) before any Edit/Write. The reason is that TAUSIK generates no hooks payload for some hosts — what a given host is capable of accepting is a separate question, and not one this file answers.
-- **Don't write to `~/.claude/`.** It is a Claude-specific profile. Use the project DB (`.tausik/tausik.db`) via `tausik_memory_*` MCP tools, or the path under `CLAUDE_PLUGIN_DATA` if your host sets it.
-- **Verify-First Contract is universal.** Run `tausik_verify` before `tausik_task_done_v2`, regardless of model. The 60s per-MCP-tool timeout that VS Code Claude Extension applies is the strictest case; if you keep heavy work inside `verify`, every other host stays in budget too.
-- **`task_done_v2` over `task_done`.** When the MCP server publishes both, prefer `tausik_task_done_v2` — its structured JSON response (`stage`, `gate_results`, `blocking_failures`) is much friendlier to non-Claude tool-use loops that expect typed payloads.
+- **MCP tools first.** TAUSIK is model-agnostic: use the task cycle above; run `tausik_verify` before `tausik_task_done`.
+- **Slash commands may not exist.** Execute `harness/skills/<name>/SKILL.md` for `/start`, `/plan`, `/ship` or `/end`.
+- **PreToolUse hooks may not be deployed here.** Follow the actual coverage notice; always activate with `tausik_task_start` before Edit/Write. Creation alone does not activate work.
+- **Don't write to `~/.claude/`.** Keep project knowledge in `tausik_memory_*`, never another host's private profile.
 """
 
 RESPONSE_LANGUAGE = ""  # traded into ANSWER_SHAPE: the sentence survives, the section does not

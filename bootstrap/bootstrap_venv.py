@@ -189,15 +189,6 @@ def _load_mcp_runtime_check(lib_dir: str):
     return mod
 
 
-def verify_venv_mcp(tausik_dir: str, lib_dir: str) -> tuple[bool, str]:
-    """Confirm venv python imports mcp 1.x with Server.list_tools."""
-    venv_python = get_venv_python(tausik_dir)
-    if not venv_python:
-        return False, "venv python missing"
-    check = _load_mcp_runtime_check(lib_dir)
-    return check.verify_mcp_runtime(venv_python)
-
-
 def install_requirements(tausik_dir: str, lib_dir: str) -> bool:
     """Install requirements.txt into .tausik/venv/.
 

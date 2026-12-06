@@ -44,7 +44,9 @@ def test_windows_controller_executes_only_the_trusted_harness_without_conftest(t
     )
     harness = trusted / "trusted_harness.py"
     harness.write_text(
-        "import pytest\n@pytest.mark.slow\ndef test_trusted_harness(): assert True\n",
+        "import pytest\nfrom pathlib import Path\n@pytest.mark.slow\n"
+        "def test_trusted_harness(pytestconfig):\n"
+        "    assert pytestconfig.rootpath == Path(__file__).parent\n",
         encoding="utf-8",
     )
     report = tmp_path / "windows.xml"
@@ -67,7 +69,7 @@ def test_windows_controller_executes_only_the_trusted_harness_without_conftest(t
         check=False,
     )
 
-    assert result.returncode == 0, result.stderr
+    assert result.returncode == 0, result.stdout + result.stderr
     assert not marker.exists()
     assert 'name="test_trusted_harness"' in report.read_text(encoding="utf-8")
 

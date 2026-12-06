@@ -311,6 +311,10 @@ def _task_start_slug(tokens: list[str]) -> str:
 
 def _bindings(tokens: list[str]) -> list[tuple[str, dict[str, object]]]:
     bindings: list[tuple[str, dict[str, object]]] = []
+    if len(tokens) >= 3 and tokens[0] == "delivery":
+        if tokens[1] in {"create", "bind", "observe", "diagnose", "amend"}:
+            return [("cli_task_mutation", {"slug": tokens[2], "action": "delivery." + tokens[1]})]
+        return []
     if tokens and tokens[0] == "doctor":
         return [("cli_doctor", {})]
     if len(tokens) >= 3 and tokens[0] == "task":

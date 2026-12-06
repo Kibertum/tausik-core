@@ -428,6 +428,9 @@ class TaskDoneReportMixin:
             return report
         # Atomic: task update + cascade + audit in one transaction
         with self.be.transaction():
+            from delivery_budget import require_can_close
+
+            require_can_close(self.be._conn, slug)
             # v16r: pin done-model + flag mismatch (inside tx: lock-covered read).
             model_updates, model_mismatch_msg = model_done_updates(self.be, task)
             updates.update(model_updates)

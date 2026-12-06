@@ -65,9 +65,21 @@ class TestDetectExtensionSkills:
         assert "docs" in deployable_extension_skills(str(lib), include_official=True)
 
 
-@pytest.mark.parametrize(("active_manifest", "expected_syncs"), [(False, 0), (True, 1)])
+@pytest.mark.parametrize(
+    ("active_manifest", "intent", "expected_syncs"),
+    [
+        (False, "none", 0),
+        (True, "none", 0),
+        (False, "update", 0),
+        (True, "installed_skills", 1),
+        (True, "vendor_activated", 1),
+        (True, "extension_skills", 1),
+        (True, "include", 1),
+        (True, "update", 1),
+    ],
+)
 def test_example_manifest_is_inert_until_explicitly_activated(
-    tmp_path, monkeypatch, active_manifest, expected_syncs
+    tmp_path, monkeypatch, active_manifest, intent, expected_syncs
 ):
     import bootstrap as subject
 
@@ -75,16 +87,23 @@ def test_example_manifest_is_inert_until_explicitly_activated(
     project = tmp_path / "project"
     lib.mkdir()
     project.mkdir()
-    manifest = {"external_skills": {"sample": {"repo": "owner/repo", "ref": "v1"}}}
+    manifest = {
+        "external_skills": {
+            "sample": {"repo": "owner/repo", "ref": "v1", "skill_dirs": ["skills/sample"]}
+        }
+    }
     (lib / "skills.example.json").write_text(json.dumps(manifest), encoding="utf-8")
     if active_manifest:
         (lib / "skills.json").write_text(json.dumps(manifest), encoding="utf-8")
 
     syncs = []
+    config = {"core_skills": [], "extension_skills": []}
+    if intent in {"installed_skills", "vendor_activated", "extension_skills"}:
+        config[intent] = ["sample"]
     monkeypatch.setattr(
         subject,
         "load_bootstrap_config",
-        lambda *_args: ({"core_skills": [], "extension_skills": []}, {}),
+        lambda *_args: (config, {}),
     )
     monkeypatch.setattr(subject, "detect_stacks", lambda _project: [])
     monkeypatch.setattr(subject, "parse_strict_model_profile_env", lambda: None)
@@ -115,7 +134,8 @@ def test_example_manifest_is_inert_until_explicitly_activated(
             "--ide",
             "claude",
             "--no-detect",
-        ],
+        ]
+        + ({"include": ["--include-vendor"], "update": ["--update-deps"]}.get(intent, [])),
     )
 
     with pytest.raises(StopAfterVendorPolicy):
@@ -124,19 +144,20 @@ def test_example_manifest_is_inert_until_explicitly_activated(
     assert len(syncs) == expected_syncs
     assert (lib / "skills.json").exists() is active_manifest
 
-    def test_no_recommendation_is_a_phantom(self, tmp_path):
-        # Every skill the detector can output MUST resolve to a real source,
-        # else bootstrap warns 'skills not found'. This is the regression guard.
-        #
-        # It can only be evaluated where the official registry exists.
-        # `skills-official/` is gitignored (.gitignore:44), so a fresh clone — a
-        # CI checkout, for instance — has only `harness/skills/`, and the detector's
-        # perfectly legitimate 'docs' recommendation looks like a phantom. Skipping
-        # is honest; asserting against half the sources is not.
-        if not os.path.isfile(os.path.join(_REPO, "skills-official", "registry.json")):
-            pytest.skip("skills-official/ is gitignored and absent; resolvable set is partial")
-        (tmp_path / ".git").mkdir()
-        (tmp_path / "docs").mkdir()
-        resolvable = _resolvable_skills()
-        for skill in detect_extension_skills(str(tmp_path)):
-            assert skill in resolvable, f"phantom skill recommended: {skill!r}"
+
+def test_no_recommendation_is_a_phantom(tmp_path):
+    # Every skill the detector can output MUST resolve to a real source,
+    # else bootstrap warns 'skills not found'. This is the regression guard.
+    #
+    # It can only be evaluated where the official registry exists.
+    # `skills-official/` is gitignored (.gitignore:44), so a fresh clone — a
+    # CI checkout, for instance — has only `harness/skills/`, and the detector's
+    # perfectly legitimate 'docs' recommendation looks like a phantom. Skipping
+    # is honest; asserting against half the sources is not.
+    if not os.path.isfile(os.path.join(_REPO, "skills-official", "registry.json")):
+        pytest.skip("skills-official/ is gitignored and absent; resolvable set is partial")
+    (tmp_path / ".git").mkdir()
+    (tmp_path / "docs").mkdir()
+    resolvable = _resolvable_skills()
+    for skill in detect_extension_skills(str(tmp_path)):
+        assert skill in resolvable, f"phantom skill recommended: {skill!r}"

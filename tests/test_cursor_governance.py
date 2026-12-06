@@ -8,6 +8,9 @@ import builtins
 import os
 import subprocess
 import sys
+import shlex
+import shutil
+import venv
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -148,14 +151,234 @@ def test_cursor_hooks_preserve_user_entries_and_are_idempotent(tmp_path: Path):
     )
 
 
-def test_cursor_security_capability_is_digest_attested(tmp_path: Path):
+@pytest.mark.parametrize("project_name", ["plain", "100% & O'Brien (x) $value"])
+def test_cursor_security_capability_is_digest_attested(tmp_path: Path, project_name):
+    project = tmp_path / project_name
+    profile = project / ".cursor"
+    profile.mkdir(parents=True)
+    copy_scripts(str(ROOT), str(profile))
+    generate_cursor_hooks_json(str(project), str(profile))
+    assert cursor_preflight_hooks_ready(str(project)) is True
+    adapter = profile / "scripts" / "hooks" / "cursor_hook.py"
+    adapter.write_text(adapter.read_text(encoding="utf-8") + "\n# drift\n", encoding="utf-8")
+    assert cursor_preflight_hooks_ready(str(project)) is False
+
+
+@pytest.mark.parametrize(
+    "kind", ["missing", "directory", "text", "directory_form", "copy", "relative"]
+)
+def test_cursor_capability_rejects_unsupported_interpreter(tmp_path, monkeypatch, kind):
+    monkeypatch.chdir(tmp_path)
     profile = tmp_path / ".cursor"
     profile.mkdir()
     copy_scripts(str(ROOT), str(profile))
     generate_cursor_hooks_json(str(tmp_path), str(profile))
     assert cursor_preflight_hooks_ready(str(tmp_path)) is True
-    adapter = profile / "scripts" / "hooks" / "cursor_hook.py"
-    adapter.write_text(adapter.read_text(encoding="utf-8") + "\n# drift\n", encoding="utf-8")
+    target = tmp_path / ("other-python.exe" if os.name == "nt" else "other-python")
+    if kind == "text":
+        target.write_text("This is not a Python executable.\n", encoding="utf-8")
+    elif kind == "copy":
+        shutil.copy2(sys.executable, target)
+    candidate = {
+        "missing": str(target),
+        "directory": str(tmp_path),
+        "text": str(target),
+        "directory_form": sys.executable + "/",
+        "copy": str(target),
+        # Relative interpreter tokens are unsupported regardless of whether
+        # the test temp directory and interpreter occupy the same Windows drive.
+        "relative": os.path.basename(sys.executable),
+    }[kind]
+    hooks_path = profile / "hooks.json"
+    payload = json.loads(hooks_path.read_text(encoding="utf-8"))
+    manifest_path = profile / "tausik-capability.json"
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+
+    def quote(value):
+        return "'" + value.replace("'", "''") + "'" if os.name == "nt" else shlex.quote(value)
+
+    for entries in payload["hooks"].values():
+        for entry in entries:
+            entry["command"] = entry["command"].replace(
+                quote(manifest["python"]), quote(candidate), 1
+            )
+    hooks_text = json.dumps(payload)
+    hooks_path.write_text(hooks_text, encoding="utf-8")
+    manifest.update(
+        python=candidate, hooks_sha256=hashlib.sha256(hooks_text.encode("utf-8")).hexdigest()
+    )
+    manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+    if kind in {"missing", "directory", "text", "directory_form"}:
+        try:
+            result = subprocess.run(
+                [candidate, "-c", "print('INTERPRETER_PROBE_EXECUTED')"],
+                stdin=subprocess.DEVNULL,
+                capture_output=True,
+                encoding="utf-8",
+                errors="replace",
+                timeout=30,
+            )
+        except OSError:
+            pass
+        else:
+            assert result.returncode != 0 and "INTERPRETER_PROBE_EXECUTED" not in result.stdout
+    assert cursor_preflight_hooks_ready(str(tmp_path)) is False
+
+
+def test_cursor_capability_binds_the_project_venv_context(tmp_path):
+    project = tmp_path / "project"
+    profile = project / ".cursor"
+    profile.mkdir(parents=True)
+    copy_scripts(str(ROOT), str(profile))
+    builder = venv.EnvBuilder(with_pip=False, symlinks=os.name != "nt")
+    local = project / ".tausik/venv"
+    foreign = tmp_path / "foreign-venv"
+    builder.create(local)
+    builder.create(foreign)
+    relative = "Scripts/python.exe" if os.name == "nt" else "bin/python"
+    generate_cursor_hooks_json(str(project), str(profile), venv_python=str(local / relative))
+    assert cursor_preflight_hooks_ready(str(project)) is True
+    if os.name == "nt":
+        import ctypes
+
+        buffer = ctypes.create_unicode_buffer(32768)
+        if ctypes.windll.kernel32.GetShortPathNameW(str(local / relative), buffer, len(buffer)):
+            generate_cursor_hooks_json(str(project), str(profile), venv_python=buffer.value)
+            assert cursor_preflight_hooks_ready(str(project)) is True
+    generate_cursor_hooks_json(str(project), str(profile), venv_python=str(foreign / relative))
+    assert cursor_preflight_hooks_ready(str(project)) is False
+
+
+@pytest.mark.parametrize(
+    "event,script",
+    [
+        ("sessionStart", "session_start.py"),
+        ("beforeSubmitPrompt", "user_prompt_submit.py"),
+        ("preToolUse", "codex_write_gate.py"),
+        ("postToolUse", "memory_preflight_posttool.py"),
+        ("postToolUseFailure", "memory_preflight_posttool.py"),
+    ],
+)
+@pytest.mark.parametrize(
+    "field,value",
+    [("matcher", value) for value in ["Read", "", "Shell|Write|Delete", None, 42, {}]]
+    + [
+        ("command_suffix", value)
+        for value in [
+            "--unsupported-option",
+            "--event preToolUse",
+            "--script task_gate.py",
+            "--project /other",
+            "--script-arg=--help",
+        ]
+    ]
+    + [("call_operator", "wrong_host_form")]
+    + [("quoted_operator", quoted) for quoted in ["'&'", '"&"']]
+    + [("adapter_suffix", suffix) for suffix in sorted({"/", os.sep})],
+)
+def test_cursor_capability_requires_unfiltered_critical_dispatch(
+    tmp_path, event, script, field, value
+):
+    profile = tmp_path / ".cursor"
+    profile.mkdir()
+    copy_scripts(str(ROOT), str(profile))
+    generate_cursor_hooks_json(str(tmp_path), str(profile))
+    assert cursor_preflight_hooks_ready(str(tmp_path)) is True
+    hooks_path = profile / "hooks.json"
+    payload = json.loads(hooks_path.read_text(encoding="utf-8"))
+    for entry in payload["hooks"][event]:
+        if script in entry["command"]:
+            if field == "matcher":
+                entry["matcher"] = value
+            elif field == "command_suffix":
+                entry["command"] += " " + value
+            elif field == "adapter_suffix":
+                entry["command"] = entry["command"].replace(
+                    "cursor_hook.py", "cursor_hook.py" + value
+                )
+                probe = tmp_path / "launch_probe.py"
+                probe.write_text("print('LAUNCH_PROBE_EXECUTED')\n", encoding="utf-8")
+                for suffix in ("", value):
+                    result = subprocess.run(
+                        [sys.executable, str(probe) + suffix],
+                        stdin=subprocess.DEVNULL,
+                        capture_output=True,
+                        encoding="utf-8",
+                        errors="replace",
+                        timeout=30,
+                    )
+                    assert (result.returncode == 0) == (suffix == "")
+                    assert ("LAUNCH_PROBE_EXECUTED" in result.stdout) == (suffix == "")
+            elif field == "quoted_operator":
+                entry["command"] = value + " " + entry["command"].removeprefix("& ")
+            else:
+                entry["command"] = (
+                    entry["command"].removeprefix("& ")
+                    if os.name == "nt"
+                    else "& " + entry["command"]
+                )
+            if field == "call_operator" or (field == "quoted_operator" and os.name == "nt"):
+                parser = (
+                    [
+                        "powershell.exe",
+                        "-NoProfile",
+                        "-NonInteractive",
+                        "-Command",
+                        "$errors=$null; [System.Management.Automation.Language.Parser]::ParseInput("
+                        "[Console]::In.ReadToEnd(),[ref]$null,[ref]$errors)|Out-Null; "
+                        "if($errors.Count){exit 1}",
+                    ]
+                    if os.name == "nt"
+                    else ["/bin/sh", "-n"]
+                )
+                parsed = subprocess.run(
+                    parser,
+                    input=entry["command"],
+                    text=True,
+                    encoding="utf-8",
+                    errors="replace",
+                    capture_output=True,
+                    timeout=30,
+                )
+                assert parsed.returncode != 0
+    hooks_text = json.dumps(payload)
+    hooks_path.write_text(hooks_text, encoding="utf-8")
+    manifest_path = profile / "tausik-capability.json"
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    manifest["hooks_sha256"] = hashlib.sha256(hooks_text.encode("utf-8")).hexdigest()
+    manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+    assert cursor_preflight_hooks_ready(str(tmp_path)) is False
+
+
+@pytest.mark.parametrize(
+    "section,value",
+    [
+        (section, value)
+        for section in ("hooks", "sessionStart")
+        for value in (None, [], {}, "invalid", 42)
+    ]
+    + [("entry", value) for value in (None, [], "invalid", 42)],
+)
+def test_cursor_capability_refuses_invalid_configuration_containers(tmp_path, section, value):
+    profile = tmp_path / ".cursor"
+    profile.mkdir()
+    copy_scripts(str(ROOT), str(profile))
+    generate_cursor_hooks_json(str(tmp_path), str(profile))
+    assert cursor_preflight_hooks_ready(str(tmp_path)) is True
+    hooks_path = profile / "hooks.json"
+    payload = json.loads(hooks_path.read_text(encoding="utf-8"))
+    if section == "hooks":
+        payload["hooks"] = value
+    elif section == "entry":
+        payload["hooks"]["sessionStart"].insert(0, value)
+    else:
+        payload["hooks"][section] = value
+    hooks_text = json.dumps(payload)
+    hooks_path.write_text(hooks_text, encoding="utf-8")
+    manifest_path = profile / "tausik-capability.json"
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    manifest["hooks_sha256"] = hashlib.sha256(hooks_text.encode("utf-8")).hexdigest()
+    manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
     assert cursor_preflight_hooks_ready(str(tmp_path)) is False
 
 
@@ -170,6 +393,24 @@ def test_cursor_hooks_bake_absolute_paths_on_windows(tmp_path: Path):
     project_root = os.path.normpath(str(tmp_path)).replace("\\", "/")
     assert project_root in hooks_text
     assert cursor_preflight_hooks_ready(str(tmp_path)) is True
+
+
+@pytest.mark.skipif(os.name != "nt", reason="Windows short path aliases")
+def test_cursor_capability_accepts_same_project_short_path_but_rejects_drift(tmp_path: Path):
+    import ctypes
+
+    profile = tmp_path / ".cursor"
+    profile.mkdir()
+    copy_scripts(str(ROOT), str(profile))
+    generate_cursor_hooks_json(str(tmp_path.resolve()), str(profile), venv_python=sys.executable)
+    buffer = ctypes.create_unicode_buffer(32768)
+    size = ctypes.windll.kernel32.GetShortPathNameW(str(tmp_path), buffer, len(buffer))
+    if not size:
+        pytest.skip("filesystem does not expose a short path alias")
+    assert cursor_preflight_hooks_ready(buffer.value) is True
+    adapter = profile / "scripts/hooks/cursor_hook.py"
+    adapter.write_text(adapter.read_text(encoding="utf-8") + "\n# drift\n", encoding="utf-8")
+    assert cursor_preflight_hooks_ready(buffer.value) is False
 
 
 @pytest.mark.skipif(os.name != "nt", reason="Windows absolute path transport")

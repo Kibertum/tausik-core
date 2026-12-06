@@ -161,6 +161,17 @@ rule.
 
 ### Two conditions for an interception, and the scan sees one
 
+After relocation or bootstrap, `doctor` checks static adapter/config integrity;
+its attestation does not prove that the current Codex thread ran SessionStart
+or PreToolUse. Project trust and project-hook approval are separate conditions.
+If MCP returns `IDENTITY_MISSING`, open a fresh host thread at the exact project
+path, approve project hooks in the host, and inspect SessionStart/PreToolUse
+dispatch logs. Retry `tausik_session_open` through both a direct tool call and
+the `functions.exec` transport. Initialization/list_tools proves protocol
+startup only. A CLI fallback can continue authorized framework repairs, but
+does not certify live MCP enforcement. Never synthesize correlation/session_id,
+edit trusted hashes manually, or disable execution leases to pass the check.
+
 "Is that artifact in the profile" is the condition a scan can answer. On a
 host that guards its hook mechanism there is a second one the scan cannot: the
 host must be WILLING to run the project's hooks. Codex runs a project's

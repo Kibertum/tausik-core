@@ -21,14 +21,8 @@ import os
 from typing import Any
 
 
-def root_from_service(svc: Any) -> str | None:
-    """Project root for *svc*, or None when it exposes no project directory.
-
-    `ProjectService.tausik_dir()` returns `<root>/.tausik`; one `dirname` is
-    the root. Returns None (rather than the cwd) when the attribute is absent,
-    not callable, or raises — "unknown" is a distinct answer from "here", and
-    conflating them is the defect this module exists to prevent.
-    """
+def state_dir_from_service(svc: Any) -> str | None:
+    """The service's explicit state directory; never infer one from the cwd."""
     td = getattr(svc, "tausik_dir", None)
     if not callable(td):
         return None
@@ -38,4 +32,16 @@ def root_from_service(svc: Any) -> str | None:
         return None
     if not resolved:
         return None
-    return os.path.dirname(os.path.abspath(str(resolved)))
+    return os.path.abspath(str(resolved))
+
+
+def root_from_service(svc: Any) -> str | None:
+    """Project root for *svc*, or None when it exposes no project directory.
+
+    `ProjectService.tausik_dir()` returns `<root>/.tausik`; one `dirname` is
+    the root. Returns None (rather than the cwd) when the attribute is absent,
+    not callable, or raises — "unknown" is a distinct answer from "here", and
+    conflating them is the defect this module exists to prevent.
+    """
+    state_dir = state_dir_from_service(svc)
+    return os.path.dirname(state_dir) if state_dir else None

@@ -26,6 +26,7 @@ import re
 import shutil
 import subprocess
 import sys
+from types import SimpleNamespace
 from pathlib import Path
 
 import pytest
@@ -86,7 +87,79 @@ class TestProfileResolution:
         assert ".claude" not in skills
 
 
+@pytest.fixture
+def provenance_project(tmp_path, monkeypatch):
+    import json
+
+    source = tmp_path / ".tausik-lib/scripts"
+    source.mkdir(parents=True)
+    (source / "tausik_version.py").write_text('VERSION = "1.11.7"\n', encoding="utf-8")
+    scripts = tmp_path / ".cursor/scripts"
+    scripts.mkdir(parents=True)
+    (scripts / "project.py").write_text("# project", encoding="utf-8")
+    (scripts / "tausik_version.py").write_text('VERSION = "1.11.7"\n', encoding="utf-8")
+    (tmp_path / ".tausik").mkdir()
+    (tmp_path / ".tausik/config.json").write_text(
+        json.dumps(
+            {
+                "bootstrap": {
+                    "primary_ide": "cursor",
+                    "ides": ["cursor"],
+                    "project_root": str(tmp_path),
+                }
+            }
+        ),
+        encoding="utf-8",
+    )
+    monkeypatch.setattr("service_doctor_drift.library_source", lambda *_: str(source))
+    monkeypatch.chdir(tmp_path)
+    return tmp_path
+
+
 class TestProfileProvenance:
+    @pytest.mark.parametrize(
+        "entrypoint", ["bootstrap/bootstrap.py", ".tausik-lib/bootstrap/bootstrap.py", None]
+    )
+    @pytest.mark.parametrize(
+        "host",
+        ["cursor", "cursor; echo TAUSIK_REPAIR_INJECTED", "cursor'\"$()", "all", None, ["cursor"]],
+    )
+    def test_legacy_repair_uses_only_supported_literal_hosts(self, tmp_path, entrypoint, host):
+        import json
+
+        if entrypoint:
+            path = tmp_path / entrypoint
+            path.parent.mkdir(parents=True)
+            path.write_text("# bootstrap", encoding="utf-8")
+        config = tmp_path / ".tausik/config.json"
+        config.parent.mkdir()
+        config.write_text(json.dumps({"bootstrap": {"ide": host}}), encoding="utf-8")
+        level, detail = profile_provenance_line(str(tmp_path))
+        assert level == "fail"
+        command = detail.split("repair: ", 1)[1]
+        expected_host = "cursor" if host == "cursor" else "HOST"
+        if entrypoint:
+            assert command.split() == ["python", entrypoint, "--ide", expected_host]
+        else:
+            import ast
+
+            program = ast.parse(command.removeprefix('python -c "').removesuffix('"'))
+            calls = [node for node in ast.walk(program) if isinstance(node, ast.Call)]
+            assert len(calls) == 2
+            arguments = calls[1].args[0]
+            assert isinstance(arguments, ast.List)
+            assert ast.literal_eval(arguments.elts[-1]) == expected_host
+
+    @pytest.mark.parametrize("payload", [None, [], "invalid", 42, False])
+    def test_invalid_configuration_root_is_a_controlled_failure(self, tmp_path, payload):
+        import json
+
+        tausik = tmp_path / ".tausik"
+        tausik.mkdir()
+        (tausik / "config.json").write_text(json.dumps(payload), encoding="utf-8")
+        level, detail = profile_provenance_line(str(tmp_path))
+        assert level == "fail" and "repair" in detail
+
     def _write_config(self, root, *, primary="cursor", project_root=None, targets=None):
         import json
 
@@ -105,17 +178,54 @@ class TestProfileProvenance:
             encoding="utf-8",
         )
 
-    def test_configured_profile_and_root_are_accepted(self, tmp_path, monkeypatch):
-        source = tmp_path / ".tausik-lib" / "scripts"
-        source.mkdir(parents=True)
-        (source / "tausik_version.py").write_text('VERSION = "1.11.7"\n', encoding="utf-8")
-        scripts = tmp_path / ".cursor" / "scripts"
-        scripts.mkdir(parents=True)
-        (scripts / "project.py").write_text("# project", encoding="utf-8")
-        (scripts / "tausik_version.py").write_text('VERSION = "1.11.7"\n', encoding="utf-8")
-        self._write_config(tmp_path)
-        monkeypatch.setattr("service_doctor_drift.library_source", lambda *_: str(source))
-        assert profile_provenance_line(str(tmp_path))[0] == "ok"
+    def test_configured_profile_and_root_are_accepted(self, provenance_project):
+        assert profile_provenance_line(str(provenance_project))[0] == "ok"
+
+    @pytest.mark.parametrize(
+        "case",
+        [
+            "empty",
+            "relative",
+            "subpath",
+            "nul",
+            "root-relative",
+            "drive-relative",
+            "null",
+            "oserror",
+            "valueerror",
+        ],
+    )
+    def test_invalid_recorded_root_is_a_controlled_failure(
+        self, provenance_project, monkeypatch, case
+    ):
+        import json
+        import service_doctor_drift as doctor
+
+        root = provenance_project
+        assert profile_provenance_line(str(root))[0] == "ok"
+        if case in {"oserror", "valueerror"}:
+            path = SimpleNamespace(**vars(os.path))
+
+            def realpath(_path):
+                raise (OSError if case == "oserror" else ValueError)("unresolvable root")
+
+            path.realpath = realpath
+            monkeypatch.setattr(doctor, "os", SimpleNamespace(**{**vars(os), "path": path}))
+        else:
+            config = root / ".tausik/config.json"
+            payload = json.loads(config.read_text(encoding="utf-8"))
+            payload["bootstrap"]["project_root"] = {
+                "empty": "",
+                "relative": ".",
+                "subpath": "relative-root",
+                "nul": str(root) + "\0",
+                "root-relative": os.path.splitdrive(str(root))[1] if os.name == "nt" else "\\root",
+                "drive-relative": os.path.splitdrive(str(root))[0] if os.name == "nt" else "C:",
+                "null": None,
+            }[case]
+            config.write_text(json.dumps(payload), encoding="utf-8")
+        level, detail = profile_provenance_line(str(root))
+        assert level == "fail" and "repair" in detail
 
     def test_missing_framework_source_is_not_reported_as_version_agreement(
         self, tmp_path, monkeypatch

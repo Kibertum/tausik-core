@@ -393,7 +393,10 @@ def run_cohort_verify(
     cohort_pk = open_cohort(be, inputs, identity)
 
     runner = _runner or svc.run_verify_for_task
-    report = runner(members[0], relevant_files=union, scope=scope, trigger="verify")
+    from delivery_verify import pooled_verification_members
+
+    with pooled_verification_members(members):
+        report = runner(members[0], relevant_files=union, scope=scope, trigger="verify")
 
     # Stamp the recorded run as this cohort's (best effort; the report is the
     # authority for pass/fail, the stamp is the audit link).

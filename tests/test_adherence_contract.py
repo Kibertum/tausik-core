@@ -416,15 +416,18 @@ def test_hook_probe_collects_events_from_a_real_child_process(tmp_path):
 
 
 def test_manifest_and_recorded_baseline_recompute_independently():
-    manifest = json.loads((FIXTURES / "manifest-v1.json").read_text(encoding="utf-8"))
+    manifest = json.loads((FIXTURES / "manifest-v2.json").read_text(encoding="utf-8"))
     red_events = json.loads((FIXTURES / "red-events-v1.json").read_text(encoding="utf-8"))
     valid_events = json.loads((FIXTURES / "valid-events-v1.json").read_text(encoding="utf-8"))
-    baseline = json.loads((FIXTURES / "red-baseline-v1.json").read_text(encoding="utf-8"))
+    baseline = json.loads((FIXTURES / "red-baseline-v2.json").read_text(encoding="utf-8"))
     frozen_policy = json.loads((FIXTURES / "policy-v1.json").read_text(encoding="utf-8"))
     integration_census = json.loads(
         (FIXTURES / "integration-census-v1.json").read_text(encoding="utf-8")
     )
     assert red_events == _red_events()
+    assert manifest["fixture_version"] == 2
+    previous = json.loads((FIXTURES / "manifest-v1.json").read_text(encoding="utf-8"))
+    assert manifest["previous_manifest_sha256"] == ac.artifact_hash(previous)
     assert valid_events == _valid_events()
     assert frozen_policy == ac.policy_artifact()
     assert manifest["policy_sha256"] == ac.artifact_hash(frozen_policy)

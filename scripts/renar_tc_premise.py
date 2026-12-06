@@ -167,6 +167,21 @@ CLASSES_AT_DECLARATION = frozenset(
         # an executable case for a normative assertion. It has no test
         # polarity, assertion reference or execution environment contract.
         "benchmark_observations",
+        # Bounded-delivery governance (v91-v93), classified by stored purpose:
+        # packages: immutable work contract and attempt limits;
+        # members: task-to-candidate binding; calls: deduplicated tool usage;
+        # observations: session snapshots used to resume work safely;
+        # operations: reserved review/verify executions and aggregate outcomes;
+        # amendments: append-only owner instructions changing finite budgets.
+        # None defines an executable case, assertion polarity or test environment.
+        # An operation's result is evidence ABOUT an execution, not a TC definition
+        # (the same distinction as gate_runs/verification_runs). No TC duties arise.
+        "delivery_packages",
+        "delivery_members",
+        "delivery_calls",
+        "delivery_observations",
+        "delivery_operations",
+        "delivery_amendments",
         # p9-a-test-never-observed-red-is-not-evidence (RENAR §9.18.2): which
         # test NODES have ever been observed FAILING. NOT a TC (test case)
         # artifact class — it holds no assertion, no polarity and no environment

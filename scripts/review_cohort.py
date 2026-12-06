@@ -1,8 +1,6 @@
 """Bounded two-round L3 review cohorts.
 
-The module is deliberately transport-free. CLI and MCP call the same four
-operations, and the task close gate consumes the same persisted task-indexed
-receipt. Deterministic verification cohorts remain a separate subsystem.
+CLI and MCP share these transport-free operations and task-indexed receipts.
 """
 
 from __future__ import annotations
@@ -13,6 +11,7 @@ import subprocess
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Mapping, cast
+from delivery_review import atomic_packet
 
 from review_routing import review_state_fingerprint
 from review_separation import review_model_family
@@ -217,10 +216,22 @@ def _packet(
         "repository_head": head,
         "repository_state_digest": _digest({"head": head, "fingerprints": fingerprints}),
     }
+    from delivery_budget import candidate_for
+
+    candidates = {slug: candidate_for(conn, slug) for slug in members}
+    if any(candidates.values()):
+        packet["delivery_protocol"] = {
+            "candidates": candidates,
+            "findings_complete_required": True,
+            "instruction": "Review the entire agreed scope. Return all confirmed findings, "
+            "including finding_refs for every HIGH/CRITICAL. Do not stop at the first finding. "
+            "Set findings_complete=true only after completing the scope inventory.",
+        }
     packet["packet_digest"] = _digest(packet)
     return packet
 
 
+@atomic_packet
 def _issue_packet(
     svc: Any, cohort: Mapping[str, Any], members: list[str], round_number: int
 ) -> dict:
@@ -239,6 +250,10 @@ def _issue_packet(
         if issued["packet_digest"] != packet["packet_digest"]:
             raise ValueError("issued review packet is stale; open a fresh cohort generation")
         return cast(dict[str, Any], stored)
+    from delivery_budget import reserve
+
+    for slug in members:
+        reserve(svc.be._conn, slug, "review", f"cohort:{cohort['id']}:round:{round_number}")
     stamp = _now()
     svc.be._run_write(
         "INSERT INTO review_cohort_packets(cohort_pk,round_number,packet_json,packet_digest,issued_at) "
@@ -259,6 +274,9 @@ def open_review_cohort(
     kind, value = _selector(tasks, story, epic)
     members, routes, not_required = _resolve(svc, kind, value)
     root = _root(svc)
+    from delivery_review import retire_stale_packets
+
+    retire_stale_packets(svc, members)
     lineage = _head(root)
     route_signatures = {slug: _digest(routes[slug]) for slug in members}
     family_key = _digest(

@@ -42,7 +42,9 @@ def _active_slugs(conn: sqlite3.Connection) -> list[str]:
     return [row[0] for row in cur.fetchall()]
 
 
-def _increment_all(conn: sqlite3.Connection, slugs: list[str]) -> None:
+def _increment_all(
+    conn: sqlite3.Connection, slugs: list[str], invocation_id: str | None = None
+) -> None:
     if not slugs:
         return
     # BEGIN IMMEDIATE acquires the reserved lock up-front so that
@@ -56,6 +58,12 @@ def _increment_all(conn: sqlite3.Connection, slugs: list[str]) -> None:
                 "ON CONFLICT(key) DO UPDATE SET value = CAST(value AS INTEGER) + 1",
                 (f"tool_calls:{slug}",),
             )
+        scripts_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        if scripts_dir not in sys.path:
+            sys.path.insert(0, scripts_dir)
+        from delivery_usage import record_tool_call
+
+        record_tool_call(conn, slugs, invocation_id)
         conn.commit()
     except Exception:
         conn.rollback()
@@ -101,8 +109,11 @@ def main() -> int:
 
     if os.environ.get("TAUSIK_SKIP_HOOKS"):
         return 0
+    invocation_id = None
     try:
-        json.load(sys.stdin)  # consume payload; we don't inspect it
+        payload = json.load(sys.stdin)
+        if isinstance(payload, dict) and isinstance(payload.get("tool_use_id"), str):
+            invocation_id = payload["tool_use_id"]
     except (json.JSONDecodeError, EOFError, ValueError):
         pass
 
@@ -115,7 +126,7 @@ def main() -> int:
         conn = sqlite3.connect(db, timeout=5, isolation_level=None)
         try:
             slugs = _active_slugs(conn)
-            _increment_all(conn, slugs)
+            _increment_all(conn, slugs, invocation_id)
             for slug in slugs:
                 due = _checkpoint_due(conn, slug)
                 if due is None:

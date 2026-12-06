@@ -7,6 +7,30 @@
 Проверка, шлюзы, ревью и аудит. Часть справочника команд. Начало и рабочий набор — [cli.md](cli.md).
 ## Верификация
 
+Для ремонта framework в consumer объявляйте конкретные изменённые файлы
+сабмодуля и тесты. Verify раскрывает dirty gitlink в дочерние пути, включая
+untracked и вложенные изменения. Если изменился commit, дополнительно объявите
+сам gitlink, например `.tausik-lib`, и файлы его commit delta. Такое исключение
+допускается только для mode-160000 записи Git или удалённого gitlink из HEAD,
+а не произвольного каталога.
+Новый сабмодуль требует объявления его начальных tracked-файлов. Один gitlink
+не означает проверку всех файлов внутри.
+
+Кэш и redemption receipt учитывают index pointer, checkout commit и состояние
+изменений сабмодуля. Новый необъявленный файл или смена commit инвалидируют
+доказательство. После этого нужен verify с полным конкретным scope. Зелёные
+gates со статусом `scope-narrower-than-diff` не дают повторно используемого
+сертификата закрытия. Недоступный checkout нужно восстановить до проверки.
+
+Для проверки TAUSIK в consumer можно настроить `testing.roots` как
+`[".tausik-lib/tests"]` и установить в `.tausik/venv` pytest, pytest-asyncio и
+pytest-xdist. Это контур ремонта framework. Продукту нужны собственные roots
+и зависимости; bootstrap не устанавливает всем клиентам весь тестовый стек.
+
+Обычный bootstrap также откладывает загрузку необязательных vendor-skills.
+Явные флаги включения/обновления, установленные и активированные навыки,
+а также настроенные vendor-расширения сохраняют sync. Runtime MCP обязателен.
+
 **v1.5 Verify-First Contract.** Тяжёлые гейты (pytest, tsc, cargo, phpstan, javac, js-test, terraform-validate, helm-lint, kubeconform, hadolint, ansible-lint) живут на триггере `verify`, а не `task-done`. Это разделяет «закрытие задачи» (миллисекунды) от «полной проверки» (минуты на больших проектах). Результат `verify` кешируется в таблице `verification_runs` на 10 минут (TTL настраивается через `verify_cache_ttl_seconds` в config.json), и `task done` использует кеш для немедленного закрытия.
 
 Начиная со схемы v78, права replay и предъявления задают структурированные
@@ -301,7 +325,7 @@ Round 1 проверяет весь eligible-пакет. В round 2 входят
 Round 1 записывается до repair; status вызывается только после repair и verify,
 чтобы выдать неизменяемый пакет round 2.
 
-Скилл `/review` записывает L3, только когда хотя бы один adversarial-ревьюер работает на другом семействе моделей, чем автор; свежий контекст того же семейства считается L2. В `tausik metrics` появляется блок `Adversarial Review`, как только есть хотя бы один корректный L3-прогон.
+Скилл `/review` записывает L3 после независимой проверки в изолированном контексте с механически ограниченным доступом только на чтение. Ревьюер работает на том же семействе моделей, что и автор. В `tausik metrics` появляется блок `Adversarial Review`, как только есть хотя бы один корректный L3-прогон.
 
 ## Обход гейта записывается (SENAR 1.5 §8.6(j))
 
@@ -339,3 +363,15 @@ events emit-supervision --vector direct_edit --task <slug> \
 ПОДМНОЖЕСТВО обходов, поэтому `metrics` печатает их как «из них», а не второй
 строкой итога. Сложенные, они дадут двойной счёт, и порог сработает на команде,
 которая не делает ничего плохого.
+
+## `delivery`
+
+Общий бюджет кандидата и продолжение операций: `delivery create`, `delivery bind`, `delivery observe`, `delivery status`, `delivery resume`, `delivery diagnose`. См. [ограниченную последовательную разработку](bounded-delivery.md).
+
+```text
+tausik delivery create TASK --review-limit 2 --verify-limit 2
+tausik delivery observe TASK
+tausik delivery status TASK
+tausik delivery bind CHILD --source TASK
+tausik delivery resume TASK OPERATION_UUID
+```

@@ -31,7 +31,8 @@ counters не меняют ревизию содержимого.
    `tool_input` и `protected_kind`.
 2. В Cursor передавай `tool_name: "Shell"`; PreToolUse биндит его в PowerShell
    (Windows) или Bash (POSIX). В хеш входит только `command` — метаданные хоста игнорируются.
-3. Второй вызов: тот же payload + `inspection_id` + все значения `acknowledge_ids`.
+3. Второй вызов: тот же payload + `inspection_id` + `acknowledged_ids`, куда
+   переданы все значения из `acknowledge_ids` в ответе.
 4. При conflict: `tausik_reason_step` с `kind=action`, в `content` есть
    возвращённый `action_id`, затем ack с `override_reason: "reason:<seq>"`.
 5. Сразу выполни **ту же** команду. `TOKEN_MISSING` → снова с шага 1;
@@ -136,10 +137,15 @@ tausik_task_done(slug=…, ac_verified=True)   # лёгкое: lookup в кеш�
 ```json
 {"cohort":{"action":"open","tasks":["task-a","task-b"],"json":true}}
 {"cohort":{"action":"status","cohort_id":42,"json":true}}
-{"cohort":{"action":"record","cohort_id":42,"round":1,"packet_digest":"<digest-from-packet>","results":[{"task":"task-a","critical":0,"high":0,"warnings":0,"dependency_map_complete":true}],"author_model":"gpt-5","reviewer_model":"claude-opus-4"}}
+{"cohort":{"action":"record","cohort_id":42,"round":1,"packet_digest":"<digest-from-packet>","results":[{"task":"task-a","critical":0,"high":0,"warnings":0,"findings_complete":true,"dependency_map_complete":true},{"task":"task-b","critical":0,"high":0,"warnings":0,"findings_complete":true,"dependency_map_complete":true}],"author_model":"gpt-5","reviewer_model":"gpt-5"}}
 {"cohort":{"action":"infrastructure-blocked","cohort_id":42,"round":1,"packet_digest":"<digest-from-packet>","reason":"host cannot read the tree","code":"L3_READONLY_POLICY_BLOCKS_READS","detail":"Windows PowerShell"}}
 {"cohort":{"action":"decide","cohort_id":42,"decision":"manual-review","owner":"release-owner","reason":"round 2 remains red","finding_refs":["finding-1"]}}
 ```
+
+Идентификаторы моделей в примере заменяются фактическими идентификаторами автора
+и рецензента одного семейства. Рецензент работает в отдельном контексте с технически
+ограниченным доступом только на чтение.
+Флаги полноты устанавливаются после проверки каждого участника пакета.
 
 Другие selectors для `open`: `story` и `epic`. `record` принимает необязательный
 `usage`; `decide` — `accept-risk`, `manual-review` или `repair-open`.

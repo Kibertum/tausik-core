@@ -21,6 +21,7 @@ from typing import Any, Callable
 # control `run_gates`, which would otherwise hand this function an auto-stubbed
 # formatter and put a MagicMock into the `summary` column. Inject behaviour,
 # not formatting.
+from delivery_verify import bounded_verify
 from gate_runner import summarize_results
 from tausik_utils import cli_invocation
 from verify_cache import _build_cache_command, is_cache_allowed, resolve_gate_signature
@@ -65,6 +66,7 @@ AUDIT_NO_TESTS_DECLARED_SQL = (
 SCOPE_NARROWER = "scope-narrower-than-diff"
 
 
+@bounded_verify
 def run_gates_with_cache(
     conn: sqlite3.Connection,
     slug: str,
@@ -131,12 +133,7 @@ def run_gates_with_cache(
     scoped gates would run against the declared list and verify it with
     nothing, so that returns "scope-security-mismatch" and fails.
 
-    Concurrency note: two simultaneous `task done` calls for the same slug
-    both miss cache, both run gates, both `record_run`. SQLite WAL keeps this
-    safe (no corruption); the cost is duplicate `verification_runs` rows and
-    redundant gate work. Accepted: blocking with BEGIN IMMEDIATE for the
-    full gate-run window would lock the DB for the entire pytest duration,
-    which is worse than the duplicate-row cost.
+    Bounded delivery packages additionally reserve one durable in-flight operation.
     """
     import time as _time
 

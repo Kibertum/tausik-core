@@ -44,6 +44,11 @@ Skip these by default — they bloat context without commensurate signal:
 
 Large handoffs use a summary of at most 4096 UTF-8 bytes (serialized handoff section). Warnings and next steps take priority; generated inventories remain in the full handoff. `_projection` reports omissions and the exact `tausik_session_last_handoff` recovery call. If `requires_full_handoff=true`, retrieve the full handoff before resuming work: omitted warnings are not permission to proceed. Load the relevant task package for implementation. Small handoffs, absent data and error diagnostics retain their existing meaning. The entire envelope can still grow with task counts; 4096 is the handoff-section bound, not a universal envelope bound.
 
+Use the basic MCP call shapes in the generated host rules for task creation,
+package inspection, start and logging. Use their CLI fallbacks when MCP is
+unavailable or stale. Consult targeted help only for an uncovered operation or
+a concrete parameter error; do not rediscover routine syntax from old tasks.
+
 ### Phase 2 — Update CLAUDE.md
 
 Call `tausik_update_claudemd`. This refreshes the dynamic section AND injects compact memory tail (recent decisions + conventions + dead ends, one line each) so memory persists across sessions without a separate re-injection call.
@@ -76,6 +81,11 @@ Render in this order, **omit empty sections silently**:
 Do **not** render: planning tasks list (use `tausik task next` on demand), metrics block, audit reminder (status surfaces it), "Memory block loaded" notice (it's in CLAUDE.md).
 
 ## Code search hierarchy
+
+On Windows PowerShell, use `.tausik\tausik.cmd` for CLI fallback. Do not run
+`bash .tausik/tausik` with a Windows venv from WSL: `/mnt/...` paths cannot be
+passed unchanged to Windows Python. A WSL-only environment needs its own Linux
+venv. See [Windows shell](../../../docs/en/windows-shell.md).
 
 Narrow before you read: `Grep` with a `path`/`glob`, `Read` with `offset`/`limit`. RAG is the route to code: after every `Grep` a hook adds the index's top chunks for the same identifiers, and `mcp__codebase-rag__search_code` answers questions by concept ("where is X handled") that a regex cannot.
 

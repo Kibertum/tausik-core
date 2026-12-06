@@ -7,10 +7,17 @@
 
 from __future__ import annotations
 
+import json
 import os
 import sys
 
 import pytest
+
+CROSSCUTTING_SCOPE = [
+    "harness/claude/mcp/project/handlers_verification.py",
+    "scripts/project_root.py",
+    "scripts/verify_compact_output.py",
+]
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "scripts"))
 
@@ -20,7 +27,13 @@ def svc(tmp_path):
     from project_backend import SQLiteBackend
     from project_service import ProjectService
 
-    return ProjectService(SQLiteBackend(str(tmp_path / "t.db")))
+    state = tmp_path / ".tausik"
+    state.mkdir()
+    backend = SQLiteBackend(str(state / "tausik.db"))
+    try:
+        yield ProjectService(backend)
+    finally:
+        backend.close()
 
 
 @pytest.fixture
@@ -203,7 +216,9 @@ class TestMcpVerifyReportsGateVerdicts:
             "the caller cannot distinguish a verified run from an empty one"
         )
 
-    def test_real_service_empty_scope_run_is_not_reported_as_verified(self, task_with_files):
+    def test_real_service_empty_scope_run_is_not_reported_as_verified(
+        self, task_with_files, tmp_path
+    ):
         """End-to-end through the real service: a task with no declared scope."""
         handlers = _handler_module()
 
@@ -211,6 +226,9 @@ class TestMcpVerifyReportsGateVerdicts:
 
         assert "relevant_files" in out, f"hollow run not flagged:\n{out}"
         assert "gates=['" not in out
+        artifacts = list((tmp_path / ".tausik" / "verification").glob("*.json"))
+        assert len(artifacts) == 1, "MCP evidence must stay inside its test project"
+        assert json.loads(artifacts[0].read_text(encoding="utf-8"))["task_slug"] == "t"
 
     # verify-surfaces-skip-notes-residue: the empty-scope NOTE is a SCOPED-run
     # message; on the full-suite (taskless) path the service returns files=[] by

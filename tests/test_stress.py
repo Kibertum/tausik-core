@@ -22,6 +22,7 @@ from project_service import ProjectService  # noqa: E402
 @pytest.fixture
 def svc(tmp_path, monkeypatch):
     """Stress fixture — local-only SQLite."""
+    monkeypatch.chdir(tmp_path)
     be = SQLiteBackend(str(tmp_path / "stress.db"))
     s = ProjectService(be)
 

@@ -3,7 +3,7 @@
 Migrations live in backend_migrations.py.
 """
 
-SCHEMA_VERSION = 90
+SCHEMA_VERSION = 93
 
 SCHEMA_SQL = """
 CREATE TABLE IF NOT EXISTS meta (
@@ -814,3 +814,15 @@ from backend_schema_indexes import (  # noqa: E402,F401
     INDEXES_SQL,
     POST_MIGRATION_INDEXES_SQL,
 )
+
+from backend_migrations_v91 import MIGRATION_V91  # noqa: E402
+
+SCHEMA_SQL += ";\n".join(MIGRATION_V91) + ";\n"
+
+from backend_migrations_v92 import MIGRATION_V92  # noqa: E402
+
+SCHEMA_SQL += ";\n".join(MIGRATION_V92) + ";\n"
+
+from backend_migrations_v93 import MIGRATION_V93  # noqa: E402
+
+SCHEMA_SQL += ";\n".join(MIGRATION_V93) + ";\n"

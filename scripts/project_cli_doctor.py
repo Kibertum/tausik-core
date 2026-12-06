@@ -251,7 +251,11 @@ def cmd_doctor(svc: ProjectService, args: Any) -> None:
         _print_fail("Core skills", f"no {ide_rel}/skills/ — run bootstrap")
         failures += 1
 
-    d_is_warn, d_detail = _format_scripts_drift_line(_scripts_drift_names(project_dir))
+    try:
+        drift_names = _scripts_drift_names(project_dir)
+    except OSError:
+        drift_names = None
+    d_is_warn, d_detail = _format_scripts_drift_line(drift_names)
     (_print_warn if d_is_warn else _print_ok)("Bootstrap drift", d_detail)
     warnings += int(d_is_warn)
 

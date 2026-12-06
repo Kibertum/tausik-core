@@ -14,13 +14,16 @@ from gate_runner import format_results
 from render_verify import verify_lines
 from verify_compact_output import _test_counts
 
+CROSSCUTTING_SCOPE = ["scripts/project_root.py", "scripts/verify_compact_output.py"]
+
 
 class _Service:
-    def __init__(self, root):
+    def __init__(self, root, state_name=".tausik"):
         self._root = root
+        self._state_name = state_name
 
     def tausik_dir(self):
-        return str(self._root / ".tausik")
+        return str(self._root / self._state_name)
 
 
 def _report(*, passed, results, run_id=71):
@@ -44,15 +47,17 @@ def _gate(name, *, passed, output, skipped=False):
     }
 
 
-def test_large_success_answer_is_compact_but_artifact_retains_every_byte(tmp_path):
+@pytest.mark.parametrize("state_name", [".tausik", "custom-state", ""])
+def test_large_success_answer_is_compact_but_artifact_retains_every_byte(tmp_path, state_name):
     output = "progress\n" * 800 + "= 120 passed, 4 skipped, 8 deselected in 1.00s =\n"
     results = [_gate("pytest", passed=True, output=output)] + [
         _gate(f"static-{n}", passed=True, output="") for n in range(120)
     ]
     report = _report(passed=True, results=results)
 
-    rendered = "\n".join(verify_lines(_Service(tmp_path), report, None, "full"))
-    artifact = tmp_path / ".tausik" / "verification" / "verify-71.log"
+    rendered = "\n".join(verify_lines(_Service(tmp_path, state_name), report, None, "full"))
+    artifact = tmp_path / state_name / "verification" / "verify-71.log"
+    relative_prefix = (tmp_path / state_name).name
     counts_artifact = artifact.with_suffix(".json")
     historical_visible = "Verify (scope=full, task=-): passed=True\n" + format_results(results)
 
@@ -65,8 +70,8 @@ def test_large_success_answer_is_compact_but_artifact_retains_every_byte(tmp_pat
     assert counts["verdict"] == "PASS"
     assert counts["tests"] == {"passed": 120, "skipped": 4, "deselected": 8}
     assert counts["gates"][-1]["name"] == "static-119"
-    assert counts["log"] == ".tausik/verification/verify-71.log"
-    assert "Machine counts: .tausik/verification/verify-71.json" in rendered
+    assert counts["log"] == f"{relative_prefix}/verification/verify-71.log"
+    assert f"Machine counts: {relative_prefix}/verification/verify-71.json" in rendered
     assert len(rendered.encode("utf-8")) * 3 < len(historical_visible.encode("utf-8")), rendered
 
 
@@ -187,8 +192,32 @@ def test_frozen_full_lane_tail_keeps_deselected_when_final_summary_omits_it(tmp_
             "bringing up nodes...\n3 deselected (not run)\n10 passed in 1.0s\nbringing up nodes...\n5 passed in 1.0s\n",
             {"passed": 15, "skipped": None, "deselected": 3},
         ),
+        (
+            "=== TAUSIK pytest batch 1 ===\n10 passed in 1.0s\n"
+            "=== TAUSIK pytest batch 2 ===\n1 failed, 4 passed in 1.0s\n",
+            {"passed": 14, "skipped": None, "deselected": None},
+        ),
+        (
+            "=== TAUSIK pytest batch 1 ===\nbringing up nodes...\n10 passed in 1.0s\n"
+            "10 passed in 1.0s\n=== TAUSIK pytest batch 2 ===\n7 passed, 2 skipped in 1.0s\n",
+            {"passed": 17, "skipped": 2, "deselected": None},
+        ),
+        (
+            "=== TAUSIK pytest batch 1 ===\n1 passed in 1.0s\n"
+            "=== TAUSIK pytest batch 2 ===\n2 deselected in 0.1s\n"
+            "=== TAUSIK pytest batch 3 ===\n3 deselected in 0.1s\n",
+            {"passed": 1, "skipped": None, "deselected": 5},
+        ),
     ],
-    ids=["single", "multibatch", "echo", "multiline_deselected"],
+    ids=[
+        "single",
+        "multibatch",
+        "echo",
+        "multiline_deselected",
+        "serial_red_tail",
+        "mixed_echo",
+        "empty_batches",
+    ],
 )
 def test_pytest_batch_count_matrix(output, expected):
     assert _test_counts([_gate("pytest", passed=True, output=output)]) == expected

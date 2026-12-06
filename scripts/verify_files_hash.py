@@ -94,4 +94,8 @@ def compute_files_hash(file_paths: list[str], *, root: str | None = None) -> str
     h.update(b"verification_runs.v2\n")
     for path, mtime_ns, size, head_hex in canon:
         h.update(f"{path}|{mtime_ns}|{size}|{head_hex}\n".encode())
+    from verify_submodules import scope_fingerprint
+
+    # Inspection failure must never reuse a green: propagate to the caller.
+    h.update(scope_fingerprint(base, [p for p, *_ in canon]).encode())
     return h.hexdigest()

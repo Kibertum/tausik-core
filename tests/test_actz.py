@@ -14,6 +14,7 @@ import sqlite3
 import sys
 
 import pytest
+from conftest import canonical_ddl
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "scripts"))
 
@@ -105,9 +106,13 @@ def test_migration_v52_then_v53_matches_fresh_shape(tmp_path):
     conn.isolation_level = None
     conn.execute("CREATE TABLE meta(key TEXT PRIMARY KEY, value TEXT NOT NULL)")
     conn.execute("INSERT INTO meta VALUES('schema_version', '35')")
+    conn.execute(canonical_ddl("tasks"))
+    conn.execute(canonical_ddl("stories"))
+    conn.execute(canonical_ddl("epics"))
     conn.execute(
-        "CREATE TABLE tasks(slug TEXT PRIMARY KEY, defect_of TEXT)"
-    )  # defect_of: v10 column, indexed by v62
+        "INSERT INTO tasks(id,slug,title,created_at,updated_at) "
+        "VALUES(37,'migration-task','Existing task','2020-01-01T00:00:00Z','2020-01-01T00:00:00Z')"
+    )
     conn.execute(
         "CREATE TABLE sessions(id INTEGER PRIMARY KEY AUTOINCREMENT)"
     )  # ALTER target for v63
@@ -116,6 +121,7 @@ def test_migration_v52_then_v53_matches_fresh_shape(tmp_path):
     conn.execute("CREATE TABLE memory(id INTEGER PRIMARY KEY AUTOINCREMENT)")
 
     new_ver = run_migrations(conn, 35)
+    assert conn.execute("SELECT id,slug FROM tasks").fetchall() == [(37, "migration-task")]
     assert new_ver >= 53
     tables = {
         r[0]

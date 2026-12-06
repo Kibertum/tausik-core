@@ -34,13 +34,31 @@ MINIMAL_MEMORY = """## Memory (minimal)
   `.github/copilot-instructions.md`, `.aider*`, …) are blocked by the `memory_route` gate.
 """
 
-MINIMAL_COMMANDS = """## Commands (minimal)
+CORE_TASK_OPERATIONS = """## Basic task operations (MCP first)
+
+Fill real goals and negative criteria; include planned complexity/scope/rollback/assurance fields.
+Existing tasks skip creation. Inspect, start with bound context, log; do not copy old tasks for syntax.
+
+```json
+[{"tool":"tausik_task_add","arguments":{"slug":"<slug>","title":"<title>","goal":"<goal>","acceptance_criteria":"<criteria>"}},
+  {"tool":"tausik_task_show","arguments":{"slug":"<slug>","mode":"package"}},
+  {"tool":"tausik_task_start","arguments":{"slug":"<slug>","package":true}},
+  {"tool":"tausik_task_log","arguments":{"slug":"<slug>","message":"<evidence>"}}]
+```
+"""
+
+MINIMAL_COMMANDS = (
+    CORE_TASK_OPERATIONS
+    + """## CLI fallback (minimal)
 
 ```bash
 .tausik/tausik status
+.tausik/tausik task add "<title>" --slug <slug> --goal "<goal>" --acceptance-criteria "<criteria>"
+.tausik/tausik task show <slug> --package
+.tausik/tausik task start <slug> --package
 .tausik/tausik verify --task <slug>
 .tausik/tausik task done <slug> --ac-verified
-.tausik/tausik task log <slug> "…"
+.tausik/tausik task log <slug> "<evidence>"
 ```
 
 Full CLI: [docs/en/cli.md](docs/en/cli.md).
@@ -48,6 +66,7 @@ Skills remain discoverable in [docs/en/skills.md](docs/en/skills.md); MCP tools 
 their parameters remain discoverable in [docs/en/mcp.md](docs/en/mcp.md). Load the
 specific skill or tool description when the task needs it.
 """
+)
 
 COMPACTION_CONTRACT = """## Compaction contract (what must survive a context compaction)
 

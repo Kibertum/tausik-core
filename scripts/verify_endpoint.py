@@ -19,6 +19,9 @@ run_gates_with_cache). Receipts attest only gates that ran.
 Security posture: binds 127.0.0.1 by default (localhost CI tool, no
 auth layer); --host overrides deliberately. The private seed never
 leaves crypto_keys; responses carry the public key only.
+POST bodies are bounded to 512 KiB with a five-second idle read timeout;
+incomplete transfers receive 408. Unknown routes consume bounded bodies
+before replying, so closing the connection cannot discard their 404 response.
 """
 
 from __future__ import annotations
@@ -30,6 +33,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Any
 
 MAX_BODY_BYTES = 512 * 1024  # gates lists are small; reject abuse early
+REQUEST_IDLE_TIMEOUT_SECONDS = 5.0
 _ISO_RE = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}")
 
 
@@ -144,6 +148,7 @@ def handle_receipt_verify(body: dict[str, Any], project_dir: str) -> dict[str, A
 def make_handler(project_dir: str) -> type[BaseHTTPRequestHandler]:
     class VerifyHandler(BaseHTTPRequestHandler):
         server_version = "tausik-verify/1"
+        timeout = REQUEST_IDLE_TIMEOUT_SECONDS
 
         def log_message(self, fmt: str, *args: Any) -> None:  # quiet by default
             pass
@@ -156,16 +161,24 @@ def make_handler(project_dir: str) -> type[BaseHTTPRequestHandler]:
             self.end_headers()
             self.wfile.write(data)
 
-        def _read_body(self) -> dict[str, Any]:
+        def _read_body_bytes(self, *, allow_empty: bool = False) -> bytes:
             try:
                 length = int(self.headers.get("Content-Length") or 0)
             except ValueError as e:
                 raise RequestError("bad Content-Length") from e
+            if length == 0 and allow_empty:
+                return b""
             if length <= 0:
                 raise RequestError("empty body")
             if length > MAX_BODY_BYTES:
                 raise RequestError(f"body exceeds {MAX_BODY_BYTES} bytes")
             raw = self.rfile.read(length)
+            if len(raw) != length:
+                raise RequestError("incomplete body")
+            return raw
+
+        def _read_body(self) -> dict[str, Any]:
+            raw = self._read_body_bytes()
             try:
                 data = json.loads(raw.decode("utf-8"))
             except (ValueError, UnicodeDecodeError) as e:
@@ -193,12 +206,18 @@ def make_handler(project_dir: str) -> type[BaseHTTPRequestHandler]:
 
             routes = {"/verify": handle_verify, "/receipt/verify": handle_receipt_verify}
             handler = routes.get(self.path)
-            if handler is None:
-                self._send(404, {"error": f"unknown path {self.path}"})
-                return
             try:
+                if handler is None:
+                    # Closing HTTP/1.0 with unread POST data can reset the socket
+                    # before Windows clients receive the 404. Consume only a
+                    # bounded body, with the same idle timeout as recognized routes.
+                    self._read_body_bytes(allow_empty=True)
+                    self._send(404, {"error": f"unknown path {self.path}"})
+                    return
                 body = self._read_body()
                 self._send(200, handler(body, project_dir))
+            except TimeoutError:
+                self._send(408, {"error": "request body read timed out"})
             except RequestError as e:
                 self._send(400, {"error": str(e)})
             except crypto_keys.KeyError_ as e:

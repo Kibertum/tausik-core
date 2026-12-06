@@ -9,6 +9,58 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.17.0] — 2026-12-04
+
+### Consumer startup and verification
+
+- HTTP verification consumes bounded POST bodies before replying to unknown
+  routes, preventing Windows connection resets; stalled reads return 408.
+- Verification artifacts use the service's configured state directory rather
+  than creating a sibling `.tausik` project for detached or custom handles.
+- Automatic native context observation reports detached databases as unavailable
+  instead of creating project caches in their unrelated parent directories.
+- Native Windows qualification confines pytest to the trusted harness directory,
+  avoiding races with unrelated temporary-directory cleanup. Preflight recipes
+  distinguish returned acknowledgement IDs from the request argument name.
+- Doctor reports an empty successful MCP probe as a failed check with recovery
+  instructions and continues the remaining diagnostics.
+- Durable delivery budgets retain attempts, findings and operation ownership
+  across sessions. Pooled verification accounts for explicit members, and task
+  closure and review packet issuance enforce their checks atomically.
+- Doctor resolves consumer venv Python through the shared resolver, including
+  deployed scripts without a sibling bootstrap directory.
+- Verification expands dirty submodule summaries into concrete changed files,
+  including untracked files and nested submodules. Pointer changes additionally
+  require the gitlink itself; only registered gitlinks are directory exceptions.
+  Cache and receipt fingerprints include the pointer and complete dirty state.
+- Status and fileless scope checks work before the first Git commit, including
+  case-insensitive scopes with staged submodules; unreadable existing baselines
+  still refuse verification.
+- Generated rules include executable MCP and CLI task creation, package/start
+  and journaling examples, including the minimal tier. Routine operations use
+  those calls directly; targeted help remains for uncovered operations or errors.
+- Codex doctor distinguishes static adapter attestation from unverified live
+  thread authorization. Missing correlation names hook and fresh-thread recovery
+  without weakening execution leases. Invalid MCP configuration tables produce
+  a diagnostic instead of crashing or silently hiding the configured server.
+  Pytest readiness reports invalid testing configuration, and Cursor attestation
+  refuses malformed hook containers.
+  Unreadable deployment comparisons report uncertainty and block the drift gate
+  instead of claiming deployed scripts match.
+  Profile provenance rejects invalid or relative recorded roots and reports
+  path-resolution failures without crashing.
+  The pytest import probe does not consume the caller's stdin.
+- The bash wrapper diagnoses WSL paths mixed with Windows Python. Pytest runner
+  remediation uses native shell quoting and keeps suite plugins opt-in.
+- Cursor attestation accepts equivalent Windows short/long project paths while
+  still refusing changed adapter bytes and incorrect hook arguments.
+- Ordinary bootstrap defers optional vendor-skill downloads. Explicit
+  `--include-official`, `--include-vendor`, `--update-deps` or installed skills
+  retain synchronization; MCP runtime dependencies are still provisioned.
+
+Live host acceptance requires a fresh trusted host thread after bootstrap.
+See the [full release notes](docs/en/whats-new-1.17.md) for upgrade steps.
+
 ## [1.16.3] — 2026-11-30
 
 ### Fixed

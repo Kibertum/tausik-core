@@ -178,23 +178,50 @@ class TestNegatives:
         finally:
             conn.close()
 
-    def test_unknown_path_is_404(self, server):
-        """Both verbs, and both assertions SAY what they got.
-
-        This test failed once in a full parallel run and never again in 24
-        isolated ones, so its cause is unmeasured. A bare `== 404` turns the next
-        occurrence into the same dead end: the status and the body are what would
-        distinguish "the server answered something else" from "a different server
-        answered". Naming them costs nothing and is the only thing that makes the
-        next failure evidence.
-        """
+    @pytest.mark.parametrize(
+        ("method", "payload"),
+        [("GET", None), ("POST", None), ("POST", {}), ("POST", {"padding": "x" * 65536})],
+    )
+    def test_unknown_path_is_404(self, server, method, payload):
+        """The response survives closing after a bounded complete request body."""
         httpd, _ = server
-        for method, payload in (("GET", None), ("POST", {})):
-            status, body = _request(httpd, method, "/nope", payload)
-            assert status == 404, (
-                f"{method} /nope answered {status}, not 404 — body {body!r}. "
-                f"Server port {httpd.server_address[1]}."
-            )
+        status, body = _request(httpd, method, "/nope", payload)
+        assert status == 404, (
+            f"{method} /nope answered {status}, not 404 — body {body!r}. "
+            f"Server port {httpd.server_address[1]}."
+        )
+
+    @pytest.mark.parametrize("route", ["/verify", "/nope"])
+    def test_stalled_body_is_408(self, request, monkeypatch, route):
+        monkeypatch.setattr("verify_endpoint.REQUEST_IDLE_TIMEOUT_SECONDS", 0.05)
+        httpd, _ = request.getfixturevalue("server")
+        conn = http.client.HTTPConnection("127.0.0.1", httpd.server_address[1], timeout=2)
+        try:
+            conn.putrequest("POST", route)
+            conn.putheader("Content-Length", "16")
+            conn.endheaders()
+            conn.send(b"{")
+            response = conn.getresponse()
+            assert response.status == 408
+            assert "timed out" in json.loads(response.read())["error"]
+        finally:
+            conn.close()
+
+    @pytest.mark.parametrize("route", ["/verify", "/nope"])
+    def test_oversized_body_is_refused_before_waiting_for_it(self, server, route):
+        from verify_endpoint import MAX_BODY_BYTES
+
+        httpd, _ = server
+        conn = http.client.HTTPConnection("127.0.0.1", httpd.server_address[1], timeout=2)
+        try:
+            conn.putrequest("POST", route)
+            conn.putheader("Content-Length", str(MAX_BODY_BYTES + 1))
+            conn.endheaders()
+            response = conn.getresponse()
+            assert response.status == 400
+            assert "exceeds" in json.loads(response.read())["error"]
+        finally:
+            conn.close()
 
     def test_no_key_is_503(self, tmp_path):
         httpd = make_server(str(tmp_path / "keyless"), port=0)

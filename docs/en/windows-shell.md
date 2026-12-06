@@ -24,5 +24,13 @@ PreToolUse hook `windows_shell_hygiene.py` names the same rules at call time.
 
 ## Related
 
+## Native entrypoint
+
+In Windows PowerShell run `.\.tausik\tausik.cmd status`. `bash` may resolve
+to WSL rather than Git Bash. A WSL `/mnt/d/...` path passed to Windows
+`python.exe` is a mixed environment, not a broken `.cmd` wrapper. Use the
+native PowerShell entrypoint or bootstrap a Linux venv inside WSL. The bash
+wrapper refuses a Windows executable when WSL environment markers are present.
+
 - Consumer export-only git: [quickstart](quickstart.md) (product + `tausik/`)
 - Hooks overview: [hooks](hooks.md)

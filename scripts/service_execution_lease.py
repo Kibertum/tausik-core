@@ -454,7 +454,12 @@ def consume_mcp_authorization(
     now: datetime | None = None,
 ) -> dict[str, Any]:
     if require_correlation and (not isinstance(authorization, str) or not authorization):
-        raise ExecutionLeaseError("IDENTITY_MISSING", "MCP call has no hook-issued correlation")
+        raise ExecutionLeaseError(
+            "IDENTITY_MISSING",
+            "MCP call has no hook-issued correlation. Open a fresh host thread after bootstrap; "
+            "approve project hooks and retry session_open. Check SessionStart/PreToolUse for "
+            "this exact path. Static attestation is not live identity; never forge correlation.",
+        )
     arguments_identity: Mapping[str, object] = arguments
     if isinstance(authorization, str) and authorization:
         arguments_identity = {
@@ -472,7 +477,9 @@ def consume_mcp_authorization(
         raise ExecutionLeaseError("AUTHORIZATION_AMBIGUOUS", str(exc)) from exc
     if row is None:
         raise ExecutionLeaseError(
-            "IDENTITY_MISSING", "no authorization from this thread's PreToolUse event"
+            "IDENTITY_MISSING",
+            "No authorization from this thread's PreToolUse. Check dispatch for this path; "
+            "approve project hooks and open a fresh host thread before retrying session_open.",
         )
     lease = svc.be._q1("SELECT * FROM execution_leases WHERE id=?", (row["lease_id"],))
     if lease is None:

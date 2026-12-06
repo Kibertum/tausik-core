@@ -94,7 +94,8 @@ def _runner(log_files=(), diff_files=(), returncode=0, dirty=None):
 
     def run(cmd, **_kw):
         if "status" in cmd:
-            payload = [f" M {path}" for path in porcelain]
+            output = "".join(f" M {path}\0" for path in porcelain)
+            return types.SimpleNamespace(returncode=returncode, stdout=output)
         elif "log" in cmd:
             payload = list(log_files)
         else:

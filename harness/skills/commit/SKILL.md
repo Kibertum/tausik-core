@@ -28,7 +28,8 @@ Do **not** open `memory_preflight.py`. Use this ritual only.
    - `tool_name`: `"Shell"` (Cursor; hooks bind it to PowerShell/Bash)
    - `tool_input`: `{ "command": "<exact command>" }`
 3. Response `inspection_required` → call again with the same three fields plus
-   `inspection_id` and every `acknowledge_ids` value (exact set).
+   `inspection_id` and `acknowledged_ids` containing every value from the
+   response's `acknowledge_ids` (exact set).
 4. If any selected row has `conflict: true`:
    - `tausik_reason_step(slug, kind="action", content=… must include the returned
      `action_id` …)`

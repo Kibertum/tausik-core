@@ -25,6 +25,7 @@ verify ЗЕЛЁНЫЙ — и `task done` ЗАБЛОКИРОВАН двумя г�
 from __future__ import annotations
 
 import os
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -48,6 +49,11 @@ _TEST = (
 
 
 def _run(argv: list[str], cwd: Path, timeout: int = 300) -> subprocess.CompletedProcess:
+    env = {**os.environ, "PYTHONUTF8": "1"}
+    # Optional real wheelhouse makes fresh installation reproducible offline;
+    # pip still installs actual packages into the newly created consumer venv.
+    if wheelhouse := os.environ.get("TAUSIK_TEST_WHEELHOUSE"):
+        env.update(PIP_NO_INDEX="1", PIP_FIND_LINKS=str(Path(wheelhouse).resolve()))
     return subprocess.run(
         argv,
         cwd=str(cwd),
@@ -56,7 +62,7 @@ def _run(argv: list[str], cwd: Path, timeout: int = 300) -> subprocess.Completed
         encoding="utf-8",
         errors="replace",
         timeout=timeout,
-        env={**os.environ, "PYTHONUTF8": "1"},
+        env=env,
     )
 
 
@@ -78,9 +84,28 @@ def _step(argv: list[str], cwd: Path, what: str) -> subprocess.CompletedProcess:
 
 
 @pytest.fixture(scope="module")
-def consumer(tmp_path_factory) -> Path:
+def consumer_bootstrap(tmp_path_factory) -> tuple[Path, str]:
     """Настоящий чужой проект, поднятый настоящим bootstrap."""
     root = tmp_path_factory.mktemp("consumer")
+    # Use current framework bytes in the real consumer source layout.
+    library = root / ".tausik-lib"
+    library.mkdir()
+    tracked = _run(["git", "ls-files", "-z"], _REPO)
+    assert tracked.returncode == 0, tracked.stderr
+    for relative in tracked.stdout.split("\0"):
+        source = _REPO / relative
+        if relative and source.is_file():
+            target = library / relative
+            target.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(source, target)
+    # Include newly added framework modules before they are committed.
+    shutil.copytree(
+        _REPO / "scripts",
+        library / "scripts",
+        dirs_exist_ok=True,
+        ignore=shutil.ignore_patterns("__pycache__", "*.pyc"),
+    )
+    (root / ".gitignore").write_text(".tausik-lib/\n", encoding="utf-8")
     (root / "src").mkdir()
     (root / "tests").mkdir()
     (root / "src" / "__init__.py").write_text("", encoding="utf-8")
@@ -96,11 +121,11 @@ def consumer(tmp_path_factory) -> Path:
     result = _run(
         [
             sys.executable,
-            str(_REPO / "bootstrap" / "bootstrap.py"),
+            str(library / "bootstrap" / "bootstrap.py"),
             "--project-dir",
             str(root),
             "--lib-dir",
-            str(_REPO),
+            str(library),
             "--init",
             "calc",
             "--ide",
@@ -109,7 +134,12 @@ def consumer(tmp_path_factory) -> Path:
         root,
     )
     assert result.returncode == 0, f"bootstrap упал: {result.stdout[-800:]}"
-    return root
+    return root, (root / "CLAUDE.md").read_text(encoding="utf-8")
+
+
+@pytest.fixture(scope="module")
+def consumer(consumer_bootstrap) -> Path:
+    return consumer_bootstrap[0]
 
 
 def _wrapper(root: Path) -> str:
@@ -197,10 +227,10 @@ class TestНовыйПроектЗакрываетПервуюЗадачу:
         )
         assert "completed" in done.stdout
 
-    def test_блок_состояния_отрисован_bootstrap_ом(self, consumer):
+    def test_блок_состояния_отрисован_bootstrap_ом(self, consumer_bootstrap):
         """Корень одного из двух блоков: `init` писал ПУСТОЙ динамический блок,
         а гейт дрейфа читает его отсутствие как дрейф."""
-        text = (consumer / "CLAUDE.md").read_text(encoding="utf-8")
+        _, text = consumer_bootstrap
         # Проверяется то, что блок РИСУЕТ в пустом проекте — строки состояния.
         # Прежняя проверка искала «Memory tail»: этот заголовок появляется только
         # у непустого хвоста, а непустым его на машине автора делала ОБЩАЯ база

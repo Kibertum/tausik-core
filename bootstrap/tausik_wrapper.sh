@@ -30,4 +30,15 @@ else
     PYTHON="python"
 fi
 
+# WSL paths cannot be handed to Windows Python unchanged. The native Windows
+# entrypoint already preserves argv and selects the configured interpreter.
+if [ -n "${WSL_INTEROP:-}" ] || [ -n "${WSL_DISTRO_NAME:-}" ]; then
+    case "$PYTHON" in
+        *.[eE][xX][eE])
+            echo "Error: WSL paths with Windows Python are unsupported by this wrapper. Run .tausik\\tausik.cmd from PowerShell, or bootstrap a Linux venv inside WSL." >&2
+            exit 1
+            ;;
+    esac
+fi
+
 exec "$PYTHON" "$SCRIPTS/project.py" "$@"

@@ -104,6 +104,9 @@ def _resume_task(be: Any, task: dict[str, Any]) -> dict[str, Any]:
         }
     from work_continuity import continuity_projection
 
+    from delivery_evidence import evidence_projection
+    from project_service import ProjectService
+
     return {
         "slug": task["slug"],
         "last_log": _last_log(be, task["slug"]),
@@ -118,6 +121,8 @@ def _resume_task(be: Any, task: dict[str, Any]) -> dict[str, Any]:
         },
         "relevant_files": _json_list(task.get("relevant_files")),
         "continuity": continuity_projection(be, task["slug"]),
+        "delivery": __import__("delivery_projection").compact(be._conn, task["slug"]),
+        "evidence": evidence_projection(ProjectService(be), task["slug"]),
     }
 
 
@@ -205,7 +210,7 @@ def generate(be: Any, session: dict[str, Any], tausik_dir: str | None = None) ->
     blocked = [t for t in tasks if t.get("status") == "blocked"]
 
     receipts: list[dict[str, Any]] = []
-    for t in done + active + review:
+    for t in done + active + review + blocked:
         for run in be.verification_runs_for_task(t["slug"]):
             # A completed task belongs to this session's narrative, whereas an
             # active/review task needs its latest proof across a session boundary:
@@ -241,6 +246,7 @@ def generate(be: Any, session: dict[str, Any], tausik_dir: str | None = None) ->
         "in_progress": [_resume_task(be, t) for t in active],
         "in_review": [t["slug"] for t in review],
         "blocked": [t["slug"] for t in blocked],
+        "unfinished_continuity": [_resume_task(be, t) for t in review + blocked],
         "working_tree": working_tree,
         "verify": receipts[-_LIMIT:],
         "decisions": decisions,

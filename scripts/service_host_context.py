@@ -93,6 +93,20 @@ def _usage(project_dir: str, host: str | None, thread_id: str | None) -> dict[st
     }
 
 
+def _service_usage(svc: Any, host: str | None, thread_id: str | None) -> dict[str, Any]:
+    from project_root import state_dir_from_service
+
+    state = state_dir_from_service(svc)
+    if not state or os.path.normcase(os.path.basename(state)) != os.path.normcase(".tausik"):
+        # A detached DB's parent is not proof of a project. Native reporting
+        # creates project caches, so do not point it at that unrelated parent.
+        return {
+            "availability": "unavailable",
+            "reason": "native context observation requires an identifiable project state directory",
+        }
+    return _usage(os.path.dirname(state), host, thread_id)
+
+
 def _level(usage: Mapping[str, Any], budget: Mapping[str, Mapping[str, int]]) -> str:
     if usage.get("availability") != "native":
         return "unavailable"
@@ -151,7 +165,7 @@ def enforce_hard_ceiling(svc: Any, *, host: str, thread_id: str) -> dict[str, An
     config = load_config(svc.tausik_dir())
     if _enforcement(config) != "hard":
         return None
-    observed = _usage(os.path.dirname(svc.tausik_dir()), host, thread_id)
+    observed = _service_usage(svc, host, thread_id)
     if _level(observed, _budget(config)) != "hard":
         return None
     return open_session(svc, host=host, thread_id=thread_id, usage=observed)
@@ -216,8 +230,7 @@ def open_session(
         raise ServiceError("host and thread_id must be supplied together")
     config = load_config(svc.tausik_dir())
     budget = _budget(config)
-    project_dir = os.path.dirname(svc.tausik_dir())
-    observed = dict(usage) if usage is not None else _usage(project_dir, host, thread_id)
+    observed = dict(usage) if usage is not None else _service_usage(svc, host, thread_id)
     level = _level(observed, budget)
     if level == "hard" and _enforcement(config) == "advisory":
         level = "advisory"

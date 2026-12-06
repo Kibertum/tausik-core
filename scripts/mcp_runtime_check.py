@@ -9,7 +9,6 @@ from __future__ import annotations
 import os
 import re
 import subprocess
-import sys
 from pathlib import Path
 
 # Byte-exact agent/doctor remediation — no Authenticate / OAuth wording.
@@ -35,14 +34,14 @@ _MCP_REQ_LINE = re.compile(r"^\s*mcp(\s*[<=>!~]|$)", re.IGNORECASE | re.MULTILIN
 
 
 def requirements_expect_mcp(req_file: str | os.PathLike[str]) -> bool:
-    """True when requirements.txt declares an mcp package line."""
+    """Require the MCP smoke when declared or when present requirements cannot be read."""
     path = Path(req_file)
     if not path.is_file():
         return False
     try:
         text = path.read_text(encoding="utf-8")
-    except OSError:
-        return False
+    except (OSError, UnicodeDecodeError):
+        return True
     return bool(_MCP_REQ_LINE.search(text))
 
 
@@ -76,6 +75,7 @@ def verify_mcp_runtime(python_exe: str, *, timeout: float = 30.0) -> tuple[bool,
             timeout=timeout,
             encoding="utf-8",
             errors="replace",
+            stdin=subprocess.DEVNULL,
         )
     except subprocess.TimeoutExpired:
         return False, f"mcp smoke timed out after {timeout:.0f}s"
@@ -85,7 +85,10 @@ def verify_mcp_runtime(python_exe: str, *, timeout: float = 30.0) -> tuple[bool,
         err = (result.stderr or result.stdout or "").strip()
         snippet = err.splitlines()[-1] if err else f"exit {result.returncode}"
         return False, f"mcp smoke failed: {snippet}"
-    version = (result.stdout or "").strip().splitlines()[-1].strip()
+    lines = (result.stdout or "").strip().splitlines()
+    if not lines:
+        return False, f"mcp smoke returned no version — {MCP_VENV_REMEDIATION}"
+    version = lines[-1].strip()
     ok, detail = classify_mcp_version(version)
     if not ok:
         return False, detail
@@ -103,12 +106,9 @@ def doctor_venv_mcp_status(project_dir: str) -> tuple[str, str, str]:
             "not found at .tausik/venv — run: python bootstrap/bootstrap.py",
         )
     try:
-        bootstrap = os.path.join(project_dir, "bootstrap")
-        if os.path.isdir(bootstrap) and bootstrap not in sys.path:
-            sys.path.insert(0, bootstrap)
-        from bootstrap_venv import get_venv_python
+        from skill_deps import _resolve_venv_python
 
-        venv_python = get_venv_python(os.path.join(project_dir, ".tausik"))
+        venv_python = _resolve_venv_python(os.path.join(project_dir, ".tausik"))
     except Exception as exc:  # noqa: BLE001 — doctor stays up
         return ("warn", label, f"{venv_dir} (interpreter lookup failed: {exc})")
     if not venv_python:

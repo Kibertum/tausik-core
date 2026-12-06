@@ -58,6 +58,9 @@ class TestBootstrapReal:
         with open(config_path, encoding="utf-8") as f:
             cfg = json.load(f)
         assert "bootstrap" in cfg, "config.json missing 'bootstrap' key"
+        # A first task needs runtime dependencies, not every optional skill
+        # provider. This checks an actual bootstrap installation side effect.
+        assert not (tausik_dir / "vendor").exists()
 
     def test_bootstrap_copies_scripts(self, tmp_path):
         """Bootstrap copies scripts to .claude/scripts/."""

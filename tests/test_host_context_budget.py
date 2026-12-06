@@ -38,6 +38,63 @@ def measured(responses=1, input_tokens=100, context_tokens=50):
     }
 
 
+@pytest.mark.parametrize(
+    "state_name,availability", [(".tausik", "native"), ("detached", "unavailable")]
+)
+def test_native_observation_requires_an_identifiable_project_state(
+    tmp_path, monkeypatch, state_name, availability
+):
+    project = tmp_path / "project"
+    state = project / state_name
+    state.mkdir(parents=True)
+    native = tmp_path / "native"
+    sessions = native / "sessions"
+    sessions.mkdir(parents=True)
+    monkeypatch.setenv("CODEX_HOME", str(native))
+    rows = [
+        {
+            "type": "session_meta",
+            "timestamp": "2026-10-01T00:00:00Z",
+            "payload": {
+                "cwd": str(project),
+                "id": "owned-thread",
+                "model_provider": "openai",
+                "cli_version": "test",
+            },
+        },
+        {
+            "type": "token_usage_record",
+            "timestamp": "2026-10-01T00:00:01Z",
+            "payload": {
+                "response_id": "r1",
+                "thread_id": "owned-thread",
+                "usage": {
+                    "input_tokens": 100,
+                    "cached_input_tokens": 0,
+                    "output_tokens": 5,
+                    "reasoning_output_tokens": 0,
+                },
+            },
+        },
+    ]
+    (sessions / "rollout-owned-thread.jsonl").write_text(
+        "".join(json.dumps(row) + "\n" for row in rows), encoding="utf-8"
+    )
+    backend = SQLiteBackend(str(state / "tausik.db"))
+    try:
+        result = policy.open_session(
+            ProjectService(backend), host="codex", thread_id="owned-thread"
+        )
+    finally:
+        backend.close()
+    assert result["host_context"]["usage"]["availability"] == availability
+    if availability == "native":
+        assert result["host_context"]["usage"]["input_tokens"] == 100
+    else:
+        assert result["host_context"]["fresh_context"] is False
+        assert not (project / ".tausik").exists()
+
+
 @pytest.mark.parametrize("mode", [None, "advisory"])
 def test_default_high_usage_preserves_session_lease_and_authorized_work(svc, monkeypatch, mode):
     from hooks import execution_lease_gate

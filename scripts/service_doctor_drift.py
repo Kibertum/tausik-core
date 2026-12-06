@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import json
 import os
+import stat
 import sys
 from typing import TypedDict
 
@@ -16,6 +17,9 @@ from tausik_utils import library_source, tausik_config_path
 
 def _bootstrap_repair_command(project_dir: str, host: str) -> str:
     """Render one bootstrap repair command that parses in every supported shell."""
+    from ide_utils import IDE_REGISTRY
+
+    host = host if host in IDE_REGISTRY else "HOST"
     consumer_bootstrap = ".tausik-lib/bootstrap/bootstrap.py"
     core_bootstrap = "bootstrap/bootstrap.py"
     if os.path.isfile(os.path.join(project_dir, consumer_bootstrap)):
@@ -39,7 +43,7 @@ def profile_provenance_line(project_dir: str) -> tuple[str, str]:
             payload = json.load(fh)
     except (OSError, ValueError, TypeError):
         return "fail", f"profile provenance is missing; repair: {repair}"
-    bootstrap = payload.get("bootstrap")
+    bootstrap = payload.get("bootstrap") if isinstance(payload, dict) else None
     if not isinstance(bootstrap, dict):
         return "fail", f"profile provenance is missing; repair: {repair}"
     primary = bootstrap.get("primary_ide")
@@ -61,10 +65,21 @@ def profile_provenance_line(project_dir: str) -> tuple[str, str]:
     command = _bootstrap_repair_command(project_dir, primary)
     if primary not in targets:
         return "fail", f"primary profile is absent from deployment targets; repair: {command}"
-    if not isinstance(recorded_root, str) or (
-        os.path.normcase(os.path.realpath(recorded_root))
-        != os.path.normcase(os.path.realpath(project_dir))
+    if (
+        not isinstance(recorded_root, str)
+        or not recorded_root
+        or "\0" in recorded_root
+        or not os.path.isabs(recorded_root)
+        or (os.name == "nt" and not os.path.splitdrive(recorded_root)[0])
     ):
+        return "fail", f"bootstrap.project_root must be a valid absolute path; repair: {command}"
+    try:
+        root_agrees = os.path.normcase(os.path.realpath(recorded_root)) == os.path.normcase(
+            os.path.realpath(project_dir)
+        )
+    except (OSError, ValueError):
+        return "fail", f"bootstrap.project_root could not be resolved; repair: {command}"
+    if not root_agrees:
         return "fail", f"project root diverged from bootstrap provenance; repair: {command}"
     deployed = os.path.join(project_dir, profile_dir, "scripts", "project.py")
     if not os.path.isfile(deployed):
@@ -165,7 +180,7 @@ def claudemd_drift_report(project_dir: str) -> ClaudemdDriftReport | None:
     try:
         with open(md_path, encoding="utf-8") as f:
             current = f.read()
-    except OSError:
+    except (OSError, UnicodeDecodeError):
         return None
     try:
         # Через `library_source`, как и `scripts_drift_names` тремя десятками
@@ -364,22 +379,17 @@ _IGNORED_SUFFIX = ".pyc"
 
 
 def _deployed_relpaths(src: str) -> list[str]:
-    """Every path under `scripts/` that `copy_dir` would deploy, '/'-separated.
+    """Paths deployed by copy_dir, including nested hooks/providers and non-Python files.
 
-    RECURSIVE, and that is the whole point: the previous `os.listdir` saw only
-    the top level, so `scripts/hooks/**` and `scripts/providers/**` were deployed
-    but never compared. `_common.py` importing `hook_supervision.py` made that a
-    live hazard — a half-landed deploy takes down EVERY hook with a module-level
-    ImportError on every tool call, and the gate whose job is to catch exactly
-    "the edit did not reach the copy that runs" would have reported clean.
-
-    Not filtered to `*.py`. `copy_dir` deploys the whole tree, so a comparator
-    that judged only Python files would be applying a different rule than the
-    copier it exists to check — the second-copy-of-the-rule defect (conv #266)
-    reintroduced one layer down.
+    Apply the copier's ignore rules (conv #266); unreadable subtrees are errors,
+    not evidence that no files were deployed.
     """
+
+    def traversal_error(exc: OSError) -> None:
+        raise exc
+
     out: list[str] = []
-    for root, dirs, files in os.walk(src):
+    for root, dirs, files in os.walk(src, onerror=traversal_error):
         dirs[:] = [d for d in dirs if d not in _IGNORED_DIRS]
         for fname in files:
             if fname.endswith(_IGNORED_SUFFIX):
@@ -395,7 +405,7 @@ def scripts_drift_names(project_dir: str) -> list[str] | None:
     Returns a sorted list of ``.{ide}/scripts/{relpath}`` for every file that is
     missing-in-profile or differs by content, across every IDE profile PRESENT
     on disk. Binary compare with CRLF→LF normalisation so a cross-platform
-    checkout does not false-positive.
+    checkout does not false-positive. Read/traversal errors propagate as OSError.
 
     Files present only in the profile (`vendor_seo/`, leftover `.pyc`) are NOT
     drift: the question is "did a source edit fail to land", and an extra file
@@ -425,7 +435,11 @@ def scripts_drift_names(project_dir: str) -> list[str] | None:
     drift: list[str] = []
     for ide in _scaffold_ides():
         prof_scripts = os.path.join(project_dir, f".{ide}", "scripts")
-        if not os.path.isdir(prof_scripts):
+        try:
+            mode = os.stat(prof_scripts).st_mode
+        except FileNotFoundError:
+            continue
+        if not stat.S_ISDIR(mode):
             continue  # profile not installed → not drift
         for rel in src_files:
             s = os.path.join(src, *rel.split("/"))
@@ -433,12 +447,9 @@ def scripts_drift_names(project_dir: str) -> list[str] | None:
             if not os.path.isfile(d):
                 drift.append(f".{ide}/scripts/{rel}")
                 continue
-            try:
-                with open(s, "rb") as f1, open(d, "rb") as f2:
-                    if f1.read().replace(b"\r\n", b"\n") != f2.read().replace(b"\r\n", b"\n"):
-                        drift.append(f".{ide}/scripts/{rel}")
-            except OSError:
-                pass
+            with open(s, "rb") as f1, open(d, "rb") as f2:
+                if f1.read().replace(b"\r\n", b"\n") != f2.read().replace(b"\r\n", b"\n"):
+                    drift.append(f".{ide}/scripts/{rel}")
     return sorted(drift)
 
 
@@ -449,7 +460,10 @@ def check_scripts_drift(project_dir: str) -> int | None:
     callers (doctor's summary line) do not need surgery. ``None`` propagates the
     "cannot compare" signal; an empty drift list is ``0``.
     """
-    names = scripts_drift_names(project_dir)
+    try:
+        names = scripts_drift_names(project_dir)
+    except OSError:
+        return None
     return None if names is None else len(names)
 
 

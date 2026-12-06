@@ -219,6 +219,39 @@ class TestScopedRunNamesItsScope:
 
         assert outcome.outcome == expected_outcome
 
+    @pytest.mark.parametrize("red_tail", [False, True], ids=["green", "red_tail"])
+    def test_real_serial_batches_keep_all_counts_and_the_final_verdict(
+        self, tmp_path, monkeypatch, red_tail
+    ):
+        from verify_compact_output import _test_counts
+
+        root = _repo_with_one_mapped_test(tmp_path)
+        (root / "scripts/alpha.py").write_text("def accepts(value):\n    return value > 0\n")
+        (root / "tests/test_alpha.py").write_text(
+            "from scripts.alpha import accepts\n"
+            "def test_boundaries():\n    assert accepts(1)\n    assert not accepts(0)\n"
+        )
+        for number in range(8):
+            value = 0 if red_tail and number == 7 else number + 1
+            (root / "tests" / f"test_alpha_{number}.py").write_text(
+                "from scripts.alpha import accepts\n"
+                f"def test_boundaries():\n    assert accepts({value})\n"
+                f"    assert not accepts({-number})\n"
+            )
+        monkeypatch.chdir(root)
+        outcome = run_command_gate(
+            {"command": f'"{sys.executable}" -m pytest -q -o addopts= {{test_files_for_files}}'},
+            # Declare batch order explicitly: directory enumeration on Linux
+            # need not put the failing file last, and a red batch stops the run.
+            ["tests/test_alpha.py", *[f"tests/test_alpha_{n}.py" for n in range(8)]],
+        )
+        assert outcome.outcome == ("FAILED" if red_tail else "PASSED")
+        assert _test_counts([{"name": "pytest", "output": outcome.detail}]) == {
+            "passed": 8 if red_tail else 9,
+            "skipped": None,
+            "deselected": None,
+        }
+
     def test_an_unscoped_gate_says_nothing_about_scope(self, tmp_path, monkeypatch):
         """No `{test_files_for_files}` means no scoping claim to qualify.
 

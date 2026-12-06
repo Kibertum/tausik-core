@@ -47,6 +47,33 @@ Requires `--task`: the scope is a property of a task, and there is nowhere else
 to record it. The paths are PERSISTED to the task, so `task done` reads the same
 scope and hits the cache — one source of truth, the task row.
 
+For a dirty submodule, declare its concrete changed files, for example
+`.tausik-lib/scripts/mcp_runtime_check.py` and its test. Verification expands
+the parent Git summary into child paths, including untracked files. When the
+submodule commit changes, also declare `.tausik-lib`: this is accepted only
+for an actual mode-160000 Git index entry or a deleted HEAD gitlink, never for arbitrary directories.
+The changed commit's file delta must also be declared. An added submodule
+requires its initial tracked files. Nested changes follow the same rules.
+Declaring a gitlink does not verify its entire contents automatically.
+
+Both cache reuse and receipt redemption bind declared submodule files to the
+index pointer, checkout commit and dirty inventory. A new undeclared child or
+pointer move invalidates the proof. Re-run verify with the complete concrete
+scope; a green scoped gate verdict with `scope-narrower-than-diff` is not a
+reusable closure certificate. If a child cannot be inspected, repair/initialize
+that checkout before verification; missing state is not a clean submodule.
+
+For framework repairs in a consumer, configure `testing.roots` to the framework
+suite (for example `[".tausik-lib/tests"]`) only for that repair workflow.
+Install pytest into `.tausik/venv` and the selected suite's required plugins
+(TAUSIK core uses pytest-asyncio and pytest-xdist). Bootstrap installs runtime
+dependencies, not every consumer's test stack. Product tests need their own
+roots and dependencies; passing framework tests does not validate the product.
+
+Ordinary bootstrap also defers optional vendor-skill downloads. Explicit
+include/update flags, installed or activated skills, and configured vendor
+extensions retain synchronization. This does not skip MCP runtime provisioning.
+
 Without a declared scope every scoped gate is `[SKIP]` and the receipt is still
 signed: it certifies emptiness. Before this flag the only working move
 (`task update <slug> --relevant-files ...`) was named in no message at all,
@@ -343,3 +370,15 @@ THE TWO FREQUENCIES ARE NESTED AND SHALL NOT BE ADDED (§8.6(i)): manual
 interventions are a SUBSET of bypasses, so `metrics` prints them as "of which"
 rather than as a second total. Summed, they double-count, and the threshold
 fires on a team doing nothing wrong.
+
+## `delivery`
+
+Durable candidate budgets and operation continuity: `delivery create`, `delivery bind`, `delivery observe`, `delivery status`, `delivery resume`. See [bounded sequential delivery](bounded-delivery.md).
+
+```text
+tausik delivery create TASK --review-limit 2 --verify-limit 2
+tausik delivery observe TASK
+tausik delivery status TASK
+tausik delivery bind CHILD --source TASK
+tausik delivery resume TASK OPERATION_UUID
+```

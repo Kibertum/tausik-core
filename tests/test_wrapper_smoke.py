@@ -146,6 +146,26 @@ def test_template_has_placeholder_not_hardcoded_list():
         assert "__IDE_LIST__" in text, f"{name} lost its __IDE_LIST__ placeholder"
 
 
+def test_wsl_windows_interpreter_is_refused_before_execution(tmp_path):
+    bash = "C:/Program Files/Git/bin/bash.exe" if os.name == "nt" else shutil.which("bash")
+    if not bash or not Path(bash).is_file():
+        pytest.skip("bash is unavailable")
+    tausik_dir = _make_project(tmp_path)
+    python = tausik_dir / "venv" / "Scripts" / "python.exe"
+    python.parent.mkdir(parents=True)
+    python.write_text("this must never execute", encoding="utf-8")
+    result = subprocess.run(
+        [bash, str(tausik_dir / "tausik"), "status"],
+        env={**os.environ, "WSL_DISTRO_NAME": "fixture"},
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+    )
+    assert result.returncode == 1
+    assert "PowerShell" in result.stderr
+    assert "STUB_OK" not in result.stdout
+
+
 def test_rendered_wrapper_contains_kilo(tmp_path):
     """install_cli_wrapper must substitute the placeholder with the real IDE
     list including kilo (the v156 fix)."""

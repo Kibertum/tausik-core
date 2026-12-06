@@ -31,7 +31,8 @@ archive visibility are applied by the project memory query before expansion.
    `tool_input`, and `protected_kind`.
 2. On Cursor use `tool_name: "Shell"`; PreToolUse binds it to PowerShell
    (Windows) or Bash (POSIX). Hash the `command` only — host metadata is ignored.
-3. Second call: same payload + `inspection_id` + every `acknowledge_ids` value.
+3. Second call: same payload + `inspection_id` + `acknowledged_ids` containing
+   every value from the response's `acknowledge_ids`.
 4. Conflict rows: `tausik_reason_step` with `kind=action` whose `content`
    contains the returned `action_id`, then ack with `override_reason: "reason:<seq>"`.
 5. Run the **same** command immediately. `TOKEN_MISSING` → repeat from step 1;
@@ -137,10 +138,14 @@ requires exactly one selector. Values returned by `open`/`status` supply the
 ```json
 {"cohort":{"action":"open","tasks":["task-a","task-b"],"json":true}}
 {"cohort":{"action":"status","cohort_id":42,"json":true}}
-{"cohort":{"action":"record","cohort_id":42,"round":1,"packet_digest":"<digest-from-packet>","results":[{"task":"task-a","critical":0,"high":0,"warnings":0,"dependency_map_complete":true}],"author_model":"gpt-5","reviewer_model":"claude-opus-4"}}
+{"cohort":{"action":"record","cohort_id":42,"round":1,"packet_digest":"<digest-from-packet>","results":[{"task":"task-a","critical":0,"high":0,"warnings":0,"findings_complete":true,"dependency_map_complete":true},{"task":"task-b","critical":0,"high":0,"warnings":0,"findings_complete":true,"dependency_map_complete":true}],"author_model":"gpt-5","reviewer_model":"gpt-5"}}
 {"cohort":{"action":"infrastructure-blocked","cohort_id":42,"round":1,"packet_digest":"<digest-from-packet>","reason":"host cannot read the tree","code":"L3_READONLY_POLICY_BLOCKS_READS","detail":"Windows PowerShell"}}
 {"cohort":{"action":"decide","cohort_id":42,"decision":"manual-review","owner":"release-owner","reason":"round 2 remains red","finding_refs":["finding-1"]}}
 ```
+
+The example model IDs must be replaced with the actual author and reviewer IDs
+from the same family. The reviewer works in a separate, mechanically read-only context.
+Set completion flags only after inspecting every packet member.
 
 The other `open` selectors are `story` and `epic`. `record` accepts optional
 `usage`; `decide` accepts `accept-risk`, `manual-review`, or `repair-open`.

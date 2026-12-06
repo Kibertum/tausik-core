@@ -20,7 +20,7 @@ Two decisions, both deliberate:
   may be about to be created by the very task that declares it.
 
 Refuse-first for '.' and directories (1.15 / TauX dogfood): expanding a folder
-or the project root would look like a file scope while git-diff honesty and
+  or the project root would look like a file scope while git-diff honesty and
 security under-declare compared the wrong shape. Concrete files only.
 
 One implementation, called from every path that TAKES a declaration (the CLI
@@ -95,9 +95,12 @@ def check_declared_paths(paths: list[str], project_dir: str | None) -> list[str]
         abs_path = _abs_under_root(root, p)
         exists = os.path.exists(abs_path)
         if exists and os.path.isdir(abs_path):
-            raise ServiceError(
-                f"relevant_files element {p!r} is a directory: {DIR_REFUSAL}. {RIGHT_FORM}"
-            )
+            from verify_submodules import is_gitlink
+
+            if not is_gitlink(root, p):
+                raise ServiceError(
+                    f"relevant_files element {p!r} is a directory: {DIR_REFUSAL}. {RIGHT_FORM}"
+                )
         parts = [s.strip() for s in p.split(",") if s.strip()]
         # The corruption shape: two or more pieces that each LOOK like a path.
         # A single not-yet-created file whose name carries a comma has one

@@ -488,6 +488,9 @@ class TaskMixin(TaskDoneReportMixin, GatesMixin, CascadeMixin, ReasoningMixin, R
         zero_gate_ack: bool = False,
         full_path: bool = False,
     ) -> str:
+        from delivery_budget import require_can_close
+
+        require_can_close(self.be._conn, slug)
         if not full_path:
             from memory_only_backlog import try_light_close
 

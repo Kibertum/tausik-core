@@ -162,6 +162,9 @@ def try_light_close(svc: Any, slug: str) -> dict[str, Any] | None:
     now = utcnow_iso()
     note = "LIGHT CLOSE: governance_profile=memory-only. Verify and gates were not run."
     with svc.be.transaction():
+        from delivery_budget import require_can_close
+
+        require_can_close(svc.be._conn, slug)
         svc.be.task_update(slug, status="done", completed_at=now, updated_at=now)
         svc.be._execution_lease_unbind_task(slug, now)
         svc.be.task_append_notes(slug, note)

@@ -75,6 +75,9 @@ def _pytest_command(harness: Path, report: Path) -> list[str]:
         "pytest",
         "-c",
         _empty_pytest_config_path(),
+        # A temporary ini otherwise makes the shared system Temp the root.
+        # Concurrent jobs can remove its siblings during pytest's path scan.
+        f"--rootdir={harness.parent}",
         "--noconftest",
         "--override-ini",
         "addopts=",

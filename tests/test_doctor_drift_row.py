@@ -9,12 +9,76 @@ from __future__ import annotations
 
 import os
 import sys
+import builtins
+from pathlib import Path
+from types import SimpleNamespace
+
+import pytest
 
 SCRIPTS = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "scripts"))
 if SCRIPTS not in sys.path:
     sys.path.insert(0, SCRIPTS)
 
 from service_doctor_drift import format_scripts_drift_line  # noqa: E402
+
+
+@pytest.mark.parametrize("content", [b"# \xff\n", "# rules\n".encode("utf-16")])
+def test_doctor_continues_after_unreadable_rules_encoding(tmp_path, monkeypatch, capsys, content):
+    from project_backend import SQLiteBackend
+    from project_service import ProjectService
+    from project_cli_doctor import cmd_doctor
+    from service_doctor_drift import claudemd_drift_report, check_claudemd_drift
+
+    (tmp_path / "CLAUDE.md").write_bytes(content)
+    assert claudemd_drift_report(str(tmp_path)) is None
+    assert check_claudemd_drift(str(tmp_path)) is None
+    backend = SQLiteBackend(str(tmp_path / ".tausik/tausik.db"))
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("TAUSIK_DIR", str(tmp_path / ".tausik"))
+    try:
+        with pytest.raises(SystemExit) as result:
+            cmd_doctor(ProjectService(backend), SimpleNamespace())
+        assert result.value.code == 1  # Other missing deployment prerequisites still fail.
+    finally:
+        backend.close()
+    output = capsys.readouterr().out
+    row = next(line for line in output.splitlines() if "CLAUDE.md drift" in line)
+    assert "could not compare" in row
+    assert "Config knobs" in output  # Later diagnostics ran, rather than a partial report.
+
+
+def test_doctor_reports_comparison_failure_without_crashing(tmp_path, monkeypatch, capsys):
+    from project_backend import SQLiteBackend
+    from project_service import ProjectService
+    from project_cli_doctor import cmd_doctor
+
+    for folder in ("scripts", ".claude/scripts"):
+        target = tmp_path / folder / "a.py"
+        target.parent.mkdir(parents=True)
+        target.write_text("same\n", encoding="utf-8")
+    backend = SQLiteBackend(str(tmp_path / ".tausik/tausik.db"))
+    service = ProjectService(backend)
+    target = tmp_path / ".claude/scripts/a.py"
+    original_open = builtins.open
+
+    def open_file(path, *args, **kwargs):
+        if isinstance(path, (str, os.PathLike)) and Path(path) == target:
+            raise PermissionError("deployed comparison unavailable")
+        return original_open(path, *args, **kwargs)
+
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("TAUSIK_DIR", str(tmp_path / ".tausik"))
+    monkeypatch.setattr(builtins, "open", open_file)
+    try:
+        try:
+            cmd_doctor(service, SimpleNamespace())
+        except SystemExit as exc:
+            assert exc.code == 1
+    finally:
+        backend.close()
+    rows = [line for line in capsys.readouterr().out.splitlines() if "Bootstrap drift" in line]
+    assert rows and "could not compare" in rows[0]
+    assert "match source" not in rows[0]
 
 
 def test_cannot_compare_is_a_warning_that_says_so():

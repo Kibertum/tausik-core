@@ -23,5 +23,12 @@
 
 ## См. также
 
+## Штатная точка входа
+
+В Windows PowerShell используйте `.\.tausik\tausik.cmd status`. Команда `bash`
+может запустить WSL. Передача `/mnt/d/...` в Windows `python.exe` смешивает две
+среды; это не дефект `.cmd`. Используйте PowerShell или отдельный Linux venv
+в WSL. Bash wrapper отклоняет Windows executable при наличии признаков WSL.
+
 - Consumer export-only: [quickstart](quickstart.md) (продукт + `tausik/`)
 - Хуки: [hooks](hooks.md)

@@ -822,6 +822,21 @@ def test_consumption_revalidates_lease_capability_and_session(service):
         consume_mcp_authorization(svc, route="tausik_task_quick", arguments={"slug": "x"})
 
 
+def test_missing_correlation_provides_recovery_and_never_issues_identity(service):
+    svc, _ = service
+    with pytest.raises(ExecutionLeaseError) as error:
+        consume_mcp_authorization(
+            svc,
+            route="tausik_session_open",
+            arguments={},
+            require_correlation=True,
+        )
+    assert error.value.code == "IDENTITY_MISSING"
+    assert "PreToolUse" in str(error.value)
+    assert "fresh host thread" in str(error.value)
+    assert svc.be._q1("SELECT count(*) AS n FROM execution_leases")["n"] == 0
+
+
 def test_session_bootstrap_authorization_works_before_task_package_binding(service):
     svc, project = service
     assertion = trusted_assertion(project)

@@ -299,6 +299,13 @@ def build_task_context_package(
     package["fingerprint"] = _hash(
         {"required": required, "task_revision": task_revision, "relevant_memory": memory}
     )
+    from delivery_projection import compact
+
+    package["delivery"] = compact(svc.be._conn, slug)
+    if package["delivery"]:
+        from delivery_evidence import evidence_projection
+
+        package["evidence"] = evidence_projection(svc, slug, review_route)
     _set_exact_size(package)
     if package["bytes"] > max_bytes:
         package["overflow"] = True
@@ -455,6 +462,23 @@ def serialize_task_context_package(svc: Any, slug: str, *, max_bytes: int) -> st
         and package_is_current(svc, stored)
         else build_task_context_package(svc, slug, max_bytes=max_bytes)
     )
+    from delivery_projection import compact
+
+    package["delivery"] = compact(svc.be._conn, slug)
+    if package["delivery"]:
+        from delivery_evidence import evidence_projection
+
+        package["evidence"] = evidence_projection(svc, slug, package["required"]["review_route"])
+    _set_exact_size(package)
+    if package["bytes"] <= max_bytes:
+        package["overflow"] = False
+        package.pop("overflow_reason", None)
+        package.pop("guidance", None)
+        _set_exact_size(package)
+    if package["bytes"] > max_bytes:
+        package["overflow"] = True
+        package["overflow_reason"] = "canonical_package_exceeds_budget"
+        _set_exact_size(package)
     return json.dumps(
         package,
         ensure_ascii=False,

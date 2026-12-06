@@ -43,7 +43,7 @@ REPO = Path(__file__).resolve().parents[1]
 
 
 def _porcelain_runner(stdout: str, *, returncode: int = 0):
-    """A subprocess.run stand-in returning canned `git status --porcelain`."""
+    """A subprocess.run stand-in returning NUL-framed porcelain records."""
 
     def run(cmd, **kwargs):  # ruff-not-enabled: ANN001
         return subprocess.CompletedProcess(cmd, returncode, stdout=stdout, stderr="")
@@ -66,14 +66,14 @@ class TestUncommittedChanges:
         assert got == []
 
     def test_dirty_tree_lists_paths(self, tmp_path):
-        out = " M scripts/a.py\n?? scripts/new.py\nA  scripts/staged.py\n"
+        out = " M scripts/a.py\0?? scripts/new.py\0A  scripts/staged.py\0"
         got = vgd.uncommitted_changes(root=str(self._repo(tmp_path)), runner=_porcelain_runner(out))
         assert got == ["scripts/a.py", "scripts/new.py", "scripts/staged.py"]
 
-    def test_rename_records_new_path(self, tmp_path):
-        out = "R  scripts/old.py -> scripts/new.py\n"
+    def test_rename_records_both_affected_paths(self, tmp_path):
+        out = "D  scripts/old.py\0A  scripts/new.py\0"
         got = vgd.uncommitted_changes(root=str(self._repo(tmp_path)), runner=_porcelain_runner(out))
-        assert got == ["scripts/new.py"]
+        assert got == ["scripts/new.py", "scripts/old.py"]
 
     def test_pathspec_forwarded_to_git(self, tmp_path):
         captured = {}
@@ -84,7 +84,8 @@ class TestUncommittedChanges:
 
         vgd.uncommitted_changes(["docs/", "README.md"], root=str(self._repo(tmp_path)), runner=run)
         assert captured["cmd"][:3] == ["git", "status", "--porcelain"]
-        assert captured["cmd"][3:] == ["--", "docs/", "README.md"]
+        separator = captured["cmd"].index("--")
+        assert captured["cmd"][separator + 1 :] == ["docs/", "README.md"]
 
     def test_no_pathspec_scans_whole_tree(self, tmp_path):
         captured = {}
@@ -115,6 +116,103 @@ class TestUncommittedChanges:
 
 
 # --- gate branch: enforce_verify_first(no_file_changes=True) ---------------
+
+
+@pytest.mark.parametrize("filename", ["café.py", "новый файл.py", "space name.py"])
+@pytest.mark.parametrize(
+    "change,untracked",
+    [
+        ("modified", "normal"),
+        ("renamed", "normal"),
+        ("untracked-directory", "normal"),
+        ("untracked-directory", "all"),
+    ],
+)
+def test_quoted_filenames_remain_dirty_and_refuse_fileless(tmp_path, filename, change, untracked):
+    from types import SimpleNamespace
+
+    from gate_fileless_close import enforce_no_file_changes
+
+    def git(*args):
+        subprocess.run(
+            ["git", "-c", "user.name=fixture", "-c", "user.email=fixture@localhost", *args],
+            cwd=tmp_path,
+            check=True,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+        )
+
+    git("init")
+    git("config", "core.quotePath", "true")
+    (tmp_path / filename).write_text("value = 1\n", encoding="utf-8")
+    git("add", ".")
+    git("commit", "-m", "fixture")
+    assert vgd.uncommitted_changes([filename], root=str(tmp_path)) == []
+    expected = {filename}
+    if change == "renamed":
+        moved = "moved " + filename
+        git("mv", filename, moved)
+        expected.add(moved)
+    elif change == "untracked-directory":
+        (tmp_path / "docs").mkdir()
+        added = "docs/" + filename
+        (tmp_path / added).write_text("new\n", encoding="utf-8")
+        expected = {added} if untracked == "all" else {"docs/"}
+    else:
+        (tmp_path / filename).write_text("value = 2\n", encoding="utf-8")
+    for path in expected:
+        notes = []
+        svc = SimpleNamespace(
+            tausik_dir=lambda: str(tmp_path / ".tausik"),
+            be=SimpleNamespace(task_append_notes=lambda *args: notes.append(args)),
+        )
+        report = {"passed": True, "results": [], "blocking_failures": []}
+        enforce_no_file_changes(svc, report, "fixture", [path])
+        assert vgd.uncommitted_changes([path], root=str(tmp_path), untracked=untracked) == [path]
+        assert report["passed"] is False and report["blocking_failures"]
+        assert not notes
+    assert set(vgd.uncommitted_changes(root=str(tmp_path), untracked=untracked)) == expected
+    assert vgd.uncommitted_changes(["untouched.py"], root=str(tmp_path)) == []
+    if change == "untracked-directory":
+        assert (
+            set(vgd.uncommitted_changes(["docs/"], root=str(tmp_path), untracked=untracked))
+            == expected
+        )
+        assert vgd.uncommitted_changes([added], root=str(tmp_path)) == [added]
+        assert vgd.uncommitted_changes(["docs/", ":(exclude)" + added], root=str(tmp_path)) == []
+
+
+@pytest.mark.parametrize("state", ["empty", "untracked", "staged"])
+def test_unborn_repository_status_and_fileless_scope(tmp_path, state):
+    from types import SimpleNamespace
+
+    from gate_fileless_close import enforce_no_file_changes
+
+    subprocess.run(["git", "init", str(tmp_path)], check=True, capture_output=True)
+    if state != "empty":
+        (tmp_path / "a.py").write_text("value = 1\n", encoding="utf-8")
+    if state == "staged":
+        subprocess.run(["git", "-C", str(tmp_path), "add", "a.py"], check=True, capture_output=True)
+    expected = [] if state == "empty" else ["a.py"]
+    assert vgd.uncommitted_changes(root=str(tmp_path)) == expected
+    assert vgd.changed_files_since("2099-01-01", root=str(tmp_path)) == set(expected)
+    assert vgd.uncommitted_changes(["untouched.py"], root=str(tmp_path)) == []
+    assert vgd.uncommitted_changes(["a.py"], root=str(tmp_path)) == expected
+    notes = []
+    svc = SimpleNamespace(
+        tausik_dir=lambda: str(tmp_path / ".tausik"),
+        be=SimpleNamespace(task_append_notes=lambda *args: notes.append(args)),
+    )
+    clean = {"passed": True, "results": [], "blocking_failures": []}
+    enforce_no_file_changes(svc, clean, "fixture", ["untouched.py"])
+    assert clean["passed"] and not clean["blocking_failures"] and notes
+    notes.clear()
+    selected = {"passed": True, "results": [], "blocking_failures": []}
+    enforce_no_file_changes(svc, selected, "fixture", ["a.py"])
+    assert selected["passed"] == (state == "empty")
+    assert bool(selected["blocking_failures"]) == (state != "empty")
+    assert bool(notes) == (state == "empty")
 
 
 def _stub_verify_gates(monkeypatch, *, auto_verify: bool = False):

@@ -56,11 +56,23 @@ def check_codex_mcp_transport(project_dir: str) -> list[tuple[str, str, str]]:
     try:
         with open(config, "rb") as fh:
             payload = tomllib.load(fh)
-    except (OSError, tomllib.TOMLDecodeError) as exc:
+    except (OSError, tomllib.TOMLDecodeError, UnicodeDecodeError) as exc:
         return [("fail", "Codex MCP authorization", f"config.toml is unreadable: {exc}")]
-    server = payload.get("mcp_servers", {}).get("tausik-project")
-    if not isinstance(server, dict):
-        return []
+    server = payload
+    location = []
+    for key in ("mcp_servers", "tausik-project"):
+        if key not in server:
+            return []
+        server = server[key]
+        location.append(key)
+        if not isinstance(server, dict):
+            return [
+                (
+                    "fail",
+                    "Codex MCP authorization",
+                    f"config.toml: {'.'.join(location)} must be a table",
+                )
+            ]
     raw_env = server.get("env")
     env: dict[str, object] = raw_env if isinstance(raw_env, dict) else {}
     capability_error = env.get("TAUSIK_MCP_CAPABILITY_ERROR")
@@ -135,7 +147,22 @@ def check_codex_mcp_transport(project_dir: str) -> list[tuple[str, str, str]]:
                 "CAPABILITY_MISMATCH: rerun bootstrap --ide codex; hook registrations are stale",
             )
         ]
-    return [("ok", "Codex MCP authorization", "direct and functions.exec transports attested")]
+    return [
+        (
+            "ok",
+            "Codex MCP authorization",
+            "static adapter/config attestation: direct and functions.exec",
+        ),
+        (
+            "warn",
+            "Codex current thread authorization",
+            "not verified by doctor; open a fresh Codex thread in this project after bootstrap, "
+            "approve project hooks in the host, then call tausik_session_open through direct "
+            "and functions.exec routes. Project trust alone does not prove hook execution. "
+            "IDENTITY_MISSING means no usable hook-issued identity reached MCP; inspect "
+            "SessionStart and PreToolUse host logs. Do not fabricate correlation or disable leases.",
+        ),
+    ]
 
 
 __all__ = ["check_codex_mcp_transport"]

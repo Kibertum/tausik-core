@@ -20,7 +20,9 @@ _MAX_FAILURE_LINE_BYTES = 400
 _COUNTS = re.compile(r"(?<!\d)(\d+)\s+(passed|skipped|deselected|failed|errors?)\b", re.I)
 _PYTEST_FAILURE = re.compile(r"^(FAILED|ERROR)\s", re.I)
 _PYTEST_SUMMARY = re.compile(r"^=*\s*\d+ (failed|passed|error|errors)\b", re.I)
-_PYTEST_BATCH_START = re.compile(r"^bringing up nodes\.\.\.$", re.I)
+_PYTEST_BATCH_START = re.compile(
+    r"^(?:bringing up nodes\.\.\.|=== TAUSIK pytest batch \d+ ===)$", re.I
+)
 _PYTEST_TERMINAL = re.compile(r"\b(?:passed|failed|skipped|error|errors)\b.*\bin \d", re.I)
 _PYTEST_DESELECTED = re.compile(r"\bdeselected\b", re.I)
 
@@ -41,16 +43,18 @@ def write_evidence(
     detached-service callers; it is never silently substituted with the process
     working directory.
     """
-    from project_root import root_from_service
+    from project_root import state_dir_from_service
 
-    root = root_from_service(svc)
-    if not root:
+    state_dir = state_dir_from_service(svc)
+    if not state_dir:
         return None, "the service has no project root"
+    state = Path(state_dir)
+    root = state.parent
     run_id = report.get("run_id")
     name = (
         f"verify-{run_id}.log" if run_id is not None else f"verify-unrecorded-{time.time_ns()}.log"
     )
-    relative = f".tausik/verification/{name}"
+    relative = f"{state.name}/verification/{name}"
     counts_relative = str(Path(relative).with_suffix(".json")).replace("\\", "/")
     try:
         target = Path(root) / relative
@@ -251,15 +255,16 @@ def _test_counts(results: list[dict[str, Any]]) -> dict[str, int | None]:
 def _pytest_batches(output: str) -> list[dict[str, int]]:
     """Read one final summary per pytest batch, not one for the whole gate.
 
-    The runner concatenates independent pytest invocations.  Each begins with
-    xdist's ``bringing up nodes...`` banner (often printed twice); a banner
-    after a terminal summary starts the next session.  Repeated terminal lines
-    inside one session are echoes, so the latest value per count kind wins.
+    The runner marks independent invocations explicitly, including serial runs.
+    Legacy xdist output uses its ``bringing up nodes...`` banner. A boundary
+    after a terminal summary starts the next session; echoed summaries inside
+    one invocation keep only the latest value per count kind.
     """
     sessions: list[list[str]] = [[]]
     terminal_seen = False
     for line in output.splitlines():
-        if _PYTEST_BATCH_START.match(line.strip()) and terminal_seen:
+        explicit_boundary = line.strip().startswith("=== TAUSIK pytest batch ")
+        if explicit_boundary or (_PYTEST_BATCH_START.match(line.strip()) and terminal_seen):
             sessions.append([])
             terminal_seen = False
         sessions[-1].append(line)

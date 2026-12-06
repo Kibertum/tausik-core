@@ -2,6 +2,16 @@
 
 <!-- doc-map: reader=agent; zone=quality -->
 
+После переноса или bootstrap doctor подтверждает только статическую целостность
+адаптера и конфига. Это не доказывает SessionStart/PreToolUse текущего потока.
+При `IDENTITY_MISSING` откройте новый поток Codex в точном каталоге проекта,
+разрешите проектные хуки через host и проверьте журнал их вызовов. Повторите
+`tausik_session_open` напрямую и через `functions.exec`. Trust проекта,
+initialize и list_tools не подтверждают рабочую авторизацию. CLI fallback
+позволяет продолжить разрешённый ремонт, но не сертифицирует host enforcement.
+Не подделывайте session_id/correlation, не вписывайте trusted hashes вручную
+и не отключайте execution lease для прохождения проверки.
+
 ## Доказательство релиза 1.11.8
 
 Заявления о hard enforcement для Codex и Cursor выпускаются только через

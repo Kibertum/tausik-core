@@ -13,6 +13,10 @@ from __future__ import annotations
 
 import os
 import sys
+import builtins
+from pathlib import Path
+
+import pytest
 
 
 SCRIPTS = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "scripts"))
@@ -58,6 +62,72 @@ def test_in_sync_reports_no_drift(tmp_path):
         profiles={"claude": {"a.py": "x = 1\n", "b.py": "y = 2\n"}},
     )
     assert scripts_drift_names(proj) == []
+
+
+@pytest.mark.parametrize(
+    "failure", ["source-open", "deployed-open", "source-read", "deployed-read", "walk", "stat"]
+)
+def test_comparison_io_failure_cannot_certify_clean_deployment(tmp_path, monkeypatch, failure):
+    from gate_bootstrap_drift import run_bootstrap_drift_gate
+    from gate_outcome import COULD_NOT_RUN
+    from service_doctor_drift import check_scripts_drift, format_scripts_drift_line
+
+    proj = _mkproject(
+        tmp_path,
+        source={"b.py": "same\n", "hooks/a.py": "same\n"},
+        profiles={"claude": {"b.py": "same\n", "hooks/a.py": "same\n"}},
+    )
+    _mkbootstrap(tmp_path)
+    (tmp_path / ".tausik").mkdir()
+    monkeypatch.setenv("TAUSIK_DIR", str(tmp_path / ".tausik"))
+    assert scripts_drift_names(proj) == []
+    target = (
+        tmp_path
+        / (".claude/scripts" if failure.startswith("deployed") else "scripts")
+        / "hooks/a.py"
+    )
+    original_open, original_scandir, original_stat = builtins.open, os.scandir, os.stat
+
+    class ReadFailure:
+        def __init__(self, stream):
+            self.stream = stream
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *_args):
+            self.stream.close()
+
+        def read(self):
+            raise PermissionError("comparison read unavailable")
+
+    def open_file(path, *args, **kwargs):
+        if isinstance(path, (str, os.PathLike)) and Path(path) == target:
+            if failure.endswith("open"):
+                raise PermissionError("comparison open unavailable")
+            if failure.endswith("read"):
+                return ReadFailure(original_open(path, *args, **kwargs))
+        return original_open(path, *args, **kwargs)
+
+    def scandir(path):
+        if failure == "walk" and Path(path) == target.parent:
+            raise PermissionError("comparison traversal unavailable")
+        return original_scandir(path)
+
+    def stat_path(path, *args, **kwargs):
+        if failure == "stat" and isinstance(path, (str, os.PathLike)):
+            if Path(path) == tmp_path / ".claude/scripts":
+                raise PermissionError("profile inspection unavailable")
+        return original_stat(path, *args, **kwargs)
+
+    monkeypatch.setattr(builtins, "open", open_file)
+    monkeypatch.setattr(os, "scandir", scandir)
+    monkeypatch.setattr(os, "stat", stat_path)
+    with pytest.raises(OSError):
+        scripts_drift_names(proj)
+    assert check_scripts_drift(proj) is None
+    assert format_scripts_drift_line(None)[0] is True
+    assert run_bootstrap_drift_gate().outcome == COULD_NOT_RUN
 
 
 def test_a_differing_file_is_named(tmp_path):

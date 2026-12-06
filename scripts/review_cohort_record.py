@@ -16,7 +16,7 @@ _REQUIRED_RESULT_FIELDS = {
     "warnings",
     "dependency_map_complete",
 }
-_OPTIONAL_RESULT_FIELDS = {"notes", "critical_reason", "finding_refs"}
+_OPTIONAL_RESULT_FIELDS = {"notes", "critical_reason", "finding_refs", "findings_complete"}
 
 
 def _count(item: dict[str, Any], key: str) -> int:
@@ -123,6 +123,9 @@ def record_review_round(
                     "review packet is stale: task, files, dependencies, or lineage changed"
                 )
             by_slug = _validated_results(results, expected)
+            from delivery_review import validate_inventory
+
+            validate_inventory(conn, by_slug)
             authors = {item["slug"]: item["author_model"] for item in issued["tasks"]}
             author_label = (
                 next(iter(set(authors.values())))
@@ -239,6 +242,9 @@ def record_review_round(
             ).rowcount
             if changed != 1:
                 raise ValueError("review round was recorded concurrently; reload cohort status")
+            from delivery_review import finish_round
+
+            finish_round(svc, cohort_id, round_number, by_slug)
     except (sqlite3.IntegrityError, sqlite3.OperationalError) as exc:
         raise ValueError(f"review round could not be recorded atomically: {exc}") from exc
     # A red first round is followed by repair, then an explicit status request

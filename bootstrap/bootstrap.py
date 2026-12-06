@@ -363,7 +363,21 @@ def main() -> None:
     vendor_dir = os.path.join(project_dir, ".tausik", "vendor")
     vendor_skills: dict[str, str] = {}
     manifest = load_skills_json(lib_dir)
-    if manifest.get("external_skills"):
+    # Optional skill payloads are not runtime prerequisites. An ordinary
+    # consumer bootstrap must not fetch every vendor catalog entry before it
+    # can provision MCP; explicit opt-in/update/installed skills retain sync.
+    vendor_names = set(manifest.get("external_skills", {}))
+    for spec in manifest.get("external_skills", {}).values():
+        if isinstance(spec, dict):
+            vendor_names.update(os.path.basename(p.rstrip("/")) for p in spec.get("skill_dirs", []))
+    sync_vendor = bool(
+        include_official_stubs
+        or args.update_deps
+        or config.get("installed_skills")
+        or config.get("vendor_activated")
+        or vendor_names.intersection(config.get("extension_skills", []))
+    )
+    if manifest.get("external_skills") and sync_vendor:
         print("\n=== Syncing external dependencies ===")
         dep_results = sync_deps(lib_dir, vendor_dir, force=args.update_deps)
         for name, result in dep_results.items():

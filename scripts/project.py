@@ -79,6 +79,7 @@ def main() -> None:
     from project_cli_snippet import cmd_snippet
     from cmd_db import cmd_db
     from project_cli_review import cmd_review
+    from project_cli_delivery import cmd_delivery
     from service_factory import get_service
     from project_parser import build_parser
     from tausik_utils import ServiceError
@@ -133,6 +134,7 @@ def main() -> None:
         "doc": cmd_doc,
         "run": cmd_run,
         "review": cmd_review,
+        "delivery": cmd_delivery,
         "coherence": cmd_coherence,
         "update-check": cmd_update_check,
         "graph": cmd_graph,

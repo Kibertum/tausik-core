@@ -12,6 +12,7 @@ from __future__ import annotations
 
 
 import os
+import shutil
 import subprocess
 import sys
 
@@ -41,6 +42,12 @@ def _run_bootstrap(
     target: str, *extra_args: str, ide: str = "claude"
 ) -> subprocess.CompletedProcess:
     env = {**os.environ, "PYTHONUTF8": "1"}
+    # This suite checks deployed skill coverage, not remote distribution.
+    # Reuse real cached payloads for explicit opt-in rather than downloading
+    # every provider again for a new temporary project.
+    vendor_cache = os.path.join(_repo_root, ".tausik", "vendor")
+    if "--include-official" in extra_args and os.path.isdir(vendor_cache):
+        shutil.copytree(vendor_cache, os.path.join(target, ".tausik", "vendor"), dirs_exist_ok=True)
     return subprocess.run(
         [sys.executable, _bootstrap, "--project-dir", target, "--ide", ide, *extra_args],
         capture_output=True,

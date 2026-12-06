@@ -144,14 +144,45 @@ def _install(
     )
 
 
-def test_doctor_is_silent_when_codex_mcp_is_not_installed(tmp_path):
+@pytest.mark.parametrize(
+    "config", [None, "", "mcp_servers = {}", '[mcp_servers.other]\ncommand = "python"\n']
+)
+def test_doctor_is_silent_when_codex_mcp_is_not_installed(tmp_path, config):
+    if config is not None:
+        codex = tmp_path / ".codex"
+        codex.mkdir()
+        (codex / "config.toml").write_text(config, encoding="utf-8")
     assert check_codex_mcp_transport(str(tmp_path)) == []
+
+
+@pytest.mark.parametrize("container", ["mcp_servers", "mcp_servers.tausik-project"])
+@pytest.mark.parametrize("value", ["[]", '"invalid"', "42", "true"])
+def test_doctor_diagnoses_invalid_mcp_configuration_containers(tmp_path, container, value):
+    codex = tmp_path / ".codex"
+    codex.mkdir()
+    (codex / "config.toml").write_text(f"{container} = {value}\n", encoding="utf-8")
+    rows = check_codex_mcp_transport(str(tmp_path))
+    assert [row[0] for row in rows] == ["fail"]
+    assert "config.toml" in rows[0][2] and container in rows[0][2]
+
+
+@pytest.mark.parametrize("config", [b"# \xff\n", "[mcp_servers]\n".encode("utf-16")])
+def test_doctor_reports_non_utf8_codex_configuration(tmp_path, config):
+    codex = tmp_path / ".codex"
+    codex.mkdir()
+    (codex / "config.toml").write_bytes(config)
+    rows = check_codex_mcp_transport(str(tmp_path))
+    assert [row[0] for row in rows] == ["fail"]
+    assert "config.toml is unreadable" in rows[0][2]
 
 
 def test_doctor_accepts_attested_direct_and_composite_transport(tmp_path):
     _install(tmp_path, env='TAUSIK_ENFORCE_EXECUTION_LEASE = "1"')
     rows = check_codex_mcp_transport(str(tmp_path))
-    assert [row[0] for row in rows] == ["ok"]
+    assert [row[0] for row in rows] == ["ok", "warn"]
+    assert "static" in rows[0][2]
+    assert "not verified" in rows[1][2]
+    assert "tausik_session_open" in rows[1][2]
 
 
 def test_doctor_fails_on_bootstrap_capability_error(tmp_path):

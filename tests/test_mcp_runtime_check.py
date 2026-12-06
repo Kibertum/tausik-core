@@ -13,10 +13,33 @@ sys.path.insert(0, str(_ROOT / "scripts"))
 from mcp_runtime_check import (  # noqa: E402
     MCP_VENV_REMEDIATION,
     classify_mcp_version,
+    doctor_venv_mcp_status,
     parse_mcp_major,
     requirements_expect_mcp,
     verify_mcp_runtime,
 )
+
+
+def test_doctor_finds_consumer_venv_without_bootstrap(tmp_path, monkeypatch):
+    """Consumer projects deploy scripts without a sibling bootstrap directory."""
+    import os
+    import mcp_runtime_check
+    import skill_deps
+
+    venv = tmp_path / ".tausik" / "venv"
+    executable = venv / ("Scripts/python.exe" if os.name == "nt" else "bin/python3")
+    executable.parent.mkdir(parents=True)
+    executable.touch()
+    monkeypatch.setattr(skill_deps, "__file__", str(tmp_path / "scripts/skill_deps.py"))
+    monkeypatch.setattr("tausik_utils.library_source", lambda *_: None)
+
+    def smoke(python_exe):
+        assert Path(python_exe) == executable
+        return True, "mcp 1.30.0"
+
+    monkeypatch.setattr(mcp_runtime_check, "verify_mcp_runtime", smoke)
+    severity, _, detail = doctor_venv_mcp_status(str(tmp_path))
+    assert severity == "ok", detail
 
 
 @pytest.mark.parametrize(
@@ -52,6 +75,13 @@ def test_requirements_expect_mcp_reads_declared_line_only(tmp_path):
     assert requirements_expect_mcp(tmp_path / "missing.txt") is False
 
 
+@pytest.mark.parametrize("content", [b"# \xff\n", "mcp>=1,<2\n".encode("utf-16")])
+def test_requirements_inspection_handles_unreadable_encoding(tmp_path, content):
+    requirements = tmp_path / "requirements.txt"
+    requirements.write_bytes(content)
+    assert requirements_expect_mcp(requirements) is True
+
+
 def test_remediation_never_steers_to_host_credential_ui():
     """Cursor maps vague install hints to credential prompts — keep those words out."""
     lowered = MCP_VENV_REMEDIATION.lower()
@@ -81,13 +111,82 @@ def test_verify_mcp_runtime_against_missing_and_live_venv():
     assert "list_tools" not in detail
 
 
+def _response_wrapper(path, response):
+    """A real executable that ignores probe arguments and returns a chosen response."""
+    import io
+    import os
+    import zipfile
+
+    path.parent.mkdir(parents=True, exist_ok=True)
+    code = f"import sys\nsys.stdout.write({response!r})\n"
+    if os.name == "nt":
+        from pip._vendor.distlib.scripts import ScriptMaker
+
+        stream = io.BytesIO()
+        with zipfile.ZipFile(stream, "w") as archive:
+            archive.writestr("__main__.py", code)
+        path.write_bytes(
+            ScriptMaker(None, None)._get_launcher("t")
+            + f'#!"{sys.executable}"\n'.encode()
+            + stream.getvalue()
+        )
+    else:
+        path.write_text(f"#!{sys.executable}\n" + code)
+        path.chmod(0o755)
+
+
+@pytest.mark.parametrize("response,expected", [("", False), (" \n\t", False), ("1.27.0\n", True)])
+def test_real_probe_response_and_doctor_failure_boundary(tmp_path, response, expected):
+    import os
+
+    wrapper = (
+        tmp_path / ".tausik/venv" / ("Scripts/python.exe" if os.name == "nt" else "bin/python3")
+    )
+    _response_wrapper(wrapper, response)
+    ok, detail = verify_mcp_runtime(str(wrapper))
+    assert ok is expected, detail
+    severity, _, doctor_detail = doctor_venv_mcp_status(str(tmp_path))
+    assert severity == ("ok" if expected else "fail"), doctor_detail
+    if not expected:
+        assert "bootstrap/bootstrap.py" in doctor_detail
+
+
+def test_doctor_continues_diagnostics_after_empty_successful_probe(tmp_path, monkeypatch):
+    import os
+    from project_backend import SQLiteBackend
+    from project_service import ProjectService
+    from project_parser import build_parser
+    import project_cli_doctor
+
+    monkeypatch.chdir(tmp_path)
+    wrapper = (
+        tmp_path / ".tausik/venv" / ("Scripts/python.exe" if os.name == "nt" else "bin/python3")
+    )
+    _response_wrapper(wrapper, "")
+    reached = []
+
+    def later_diagnostics(*args):
+        reached.append(True)
+        return 0, 0
+
+    monkeypatch.setattr(project_cli_doctor, "run_optional_checks", later_diagnostics)
+    svc = ProjectService(SQLiteBackend(str(tmp_path / ".tausik/tausik.db")))
+    try:
+        with pytest.raises(SystemExit) as result:
+            project_cli_doctor.cmd_doctor(svc, build_parser().parse_args(["doctor"]))
+        assert result.value.code == 1
+        assert reached == [True]
+    finally:
+        svc.be.close()
+
+
 def test_bootstrap_hard_fail_wiring_and_smoke_gate(tmp_path, monkeypatch):
     """provision_venv_with_mcp must exit 1; install_requirements must not greenwash mcp2."""
     source = (_ROOT / "bootstrap" / "bootstrap.py").read_text(encoding="utf-8")
     assert "provision_venv_with_mcp" in source
     assert "WARNING: dependency installation failed" not in source
 
-    sys.path.insert(0, str(_ROOT / "bootstrap"))
+    monkeypatch.syspath_prepend(str(_ROOT / "bootstrap"))
     import bootstrap_venv
 
     lib_dir = tmp_path / "lib"
@@ -108,12 +207,12 @@ def test_bootstrap_hard_fail_wiring_and_smoke_gate(tmp_path, monkeypatch):
         stderr = ""
 
     monkeypatch.setattr(bootstrap_venv.subprocess, "run", lambda *_a, **_k: _PipOk())
-    sys.modules.pop("mcp_runtime_check", None)
+    monkeypatch.delitem(sys.modules, "mcp_runtime_check", raising=False)
     assert bootstrap_venv.install_requirements(str(tmp_path), str(lib_dir)) is False
 
     monkeypatch.setattr(bootstrap_venv, "ensure_venv", lambda _t: str(tmp_path / "fake-python"))
     monkeypatch.setattr(bootstrap_venv, "install_requirements", lambda *_a, **_k: False)
-    sys.modules.pop("mcp_runtime_check", None)
+    monkeypatch.delitem(sys.modules, "mcp_runtime_check", raising=False)
     with pytest.raises(SystemExit) as caught:
         bootstrap_venv.provision_venv_with_mcp(str(tmp_path / ".tausik"), str(lib_dir))
     assert caught.value.code == 1

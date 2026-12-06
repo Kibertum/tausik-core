@@ -427,9 +427,11 @@ def run_command_gate(gate: dict, files: list[str]) -> GateOutcome:
             returncode = 0
             raw_output = ""
             saw_test_batch = False
-            for batch in batch_commands:
+            for batch_number, batch in enumerate(batch_commands, 1):
                 returncode, batch_output = _run_shellless(batch, timeout)
-                raw_output += batch_output
+                # Preserve invocation boundaries even when pytest runs serially.
+                # Its terminal summaries alone cannot distinguish batches from echoes.
+                raw_output += f"\n=== TAUSIK pytest batch {batch_number} ===\n{batch_output}\n"
                 if returncode == 0:
                     saw_test_batch = True
                     continue

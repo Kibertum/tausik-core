@@ -56,6 +56,10 @@ def build_parser() -> argparse.ArgumentParser:
     # --- epic + story (extracted to project_parser_hierarchy for filesize) ---
     build_hierarchy_subparsers(sub)
 
+    from project_cli_delivery import add_delivery_parser
+
+    add_delivery_parser(sub)
+
     # --- task --- (extracted to project_parser_task.add_task to keep filesize gate)
     add_task(sub)
 

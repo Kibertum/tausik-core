@@ -116,13 +116,19 @@ def changed_files_since(
         return None
     if not _is_repo_root(base):
         return None
+    sha = None
     if task_slug and runner is None:
         import task_baseline
 
         sha = task_baseline.baseline_of(base, task_slug)
         anchored = task_baseline.changed_since_anchor(base, sha) if sha else None
-        if anchored is not None:
-            return anchored
+        if anchored is not None and sha is not None:
+            from verify_submodules import expand_changes
+
+            try:
+                return expand_changes(base, anchored, tree=sha)
+            except (OSError, ValueError, subprocess.SubprocessError):
+                return None
     run = runner or git_exec.run_git  # default git chokepoint forces stdin=DEVNULL
     changed: set[str] = set()
     try:
@@ -150,6 +156,12 @@ def changed_files_since(
             stdin=subprocess.DEVNULL,
         )
         if log_out.returncode != 0:
+            if runner is None and sha is None:
+                from verify_submodules import _require_unborn_head
+
+                _require_unborn_head(base)
+                dirty = uncommitted_changes(root=base, untracked="all")
+                return set(dirty) if dirty is not None else None
             return None
         for line in (log_out.stdout or "").splitlines():
             line = line.strip()
@@ -175,6 +187,13 @@ def changed_files_since(
     except (OSError, subprocess.SubprocessError):
         return None
     changed.discard("")
+    if runner is None:
+        from verify_submodules import expand_changes
+
+        try:
+            return expand_changes(base, changed)
+        except (OSError, ValueError, subprocess.SubprocessError):
+            return None
     return changed
 
 
@@ -227,7 +246,10 @@ def uncommitted_changes(
         return None
     run = runner or git_exec.run_git  # default git chokepoint forces stdin=DEVNULL
     pathspec = [_normalize_repo_path(p) for p in (paths or []) if p and p.strip()]
-    cmd = ["git", "status", "--porcelain"]
+    # NUL framing preserves Git filenames verbatim, including quoting,
+    # Unicode and line breaks. Disable rename summaries so both affected
+    # paths are represented and either declared side remains dirty.
+    cmd = ["git", "status", "--porcelain", "-z", "--no-renames"]
     if untracked != "normal":
         cmd.append(f"--untracked-files={untracked}")
     if pathspec:
@@ -241,28 +263,41 @@ def uncommitted_changes(
             capture_output=True,
             text=True,
             encoding="utf-8",
-            errors="replace",
+            errors="strict",
             timeout=10,
             check=False,
             stdin=subprocess.DEVNULL,
         )
-    except (OSError, subprocess.SubprocessError):
+    except (OSError, UnicodeError, subprocess.SubprocessError):
         return None
     if out.returncode != 0:
         return None
+    output = out.stdout or ""
+    if output and not output.endswith("\0"):
+        return None
     dirty: set[str] = set()
-    for line in (out.stdout or "").splitlines():
-        if not line.strip():
+    for record in output.split("\0"):
+        if not record:
             continue
-        # Porcelain v1 line: "XY <path>" (XY = 2 status chars + a space).
-        # Renames/copies render as "old -> new"; record the new path (what the
-        # working tree now holds) so the message names a real file.
-        payload = line[3:] if len(line) > 3 else line.strip()
-        if " -> " in payload:
-            payload = payload.split(" -> ", 1)[1]
-        norm = _normalize_repo_path(payload)
-        if norm:
-            dirty.add(norm)
+        if len(record) < 4 or record[2] != " ":
+            return None
+        # Git's -z output already uses repository-relative forward slashes.
+        # User-input normalization would corrupt legal filename characters.
+        dirty.add(record[3:])
+    if runner is None:
+        from verify_submodules import expand_changes, restrict_changes
+
+        try:
+            native_directories = {path for path in dirty if path.endswith("/")}
+            dirty = expand_changes(base, dirty)
+            if pathspec:
+                # Git already applied the pathspec to ordinary summaries.
+                # Expansion coalesces registered gitlink aliases; retain only
+                # native summaries that survived it, never expanded children.
+                summaries = native_directories & dirty
+                dirty = restrict_changes(base, dirty, pathspec) | summaries
+        except (OSError, ValueError, subprocess.SubprocessError):
+            return None
     return sorted(dirty)
 
 
