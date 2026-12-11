@@ -49,7 +49,7 @@ def _matrix_rows(path: Path, heading: str) -> dict[str, list[str]]:
     rows = {}
     for line in section.splitlines():
         cells = [cell.strip() for cell in line.strip().strip("|").split("|")]
-        if len(cells) == 3 and cells[1] in {"hard", "instruction", "signal"}:
+        if len(cells) == 3 and cells[1] in {"hard", "hard (strict only)", "instruction", "signal"}:
             rows[cells[0]] = cells
     return rows
 
@@ -69,7 +69,14 @@ def test_codex_matrix_is_complete_and_language_paired():
     # it needs no mechanism — and must not be advertised as hard again.
     for rows in (en_rows, ru_rows):
         assert {name: row[1] for name, row in rows.items()} == {
-            name: ("signal" if name in SIGNAL_RULES else "hard") for name in PROMISED_RULES
+            name: (
+                "hard (strict only)"
+                if name == "Protected memory preflight"
+                else "signal"
+                if name in SIGNAL_RULES
+                else "hard"
+            )
+            for name in PROMISED_RULES
         }
 
 

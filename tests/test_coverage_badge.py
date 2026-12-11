@@ -20,7 +20,8 @@ def _read(rel: str) -> str:
 class TestCoverageBadge:
     def test_readme_has_coverage_badge(self):
         readme = _read("README.md")
-        assert "img.shields.io/badge/coverage-" in readme
+        assert "img.shields.io/badge/recorded%20coverage-" in readme
+        assert "last recorded line coverage" in readme.lower()
 
     def test_baseline_documented(self):
         readme = _read("README.md").lower()
