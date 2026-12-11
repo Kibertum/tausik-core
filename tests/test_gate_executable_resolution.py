@@ -261,3 +261,7 @@ class TestBothSurfacesShareTheAnswer:
         passed, results = run_gates("task-done", ["a.py"])
         assert results[0]["outcome"] == gate_outcome.COULD_NOT_RUN
         assert passed is (severity != "block")
+
+
+# These tests exercise the explicitly selected strict workflow.
+pytestmark = pytest.mark.usefixtures("strict_workflow_config")

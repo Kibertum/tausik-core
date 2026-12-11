@@ -650,6 +650,24 @@ def test_workflow_keeps_candidate_unprivileged_and_verifier_protected():
 
     workflow = (ROOT / ".github/workflows/release-qualification.yml").read_text(encoding="utf-8")
     workflow_document = yaml.safe_load(workflow)
+    jobs = workflow_document["jobs"]
+    windows_attempt = jobs["qualification-windows"]["outputs"]["run_attempt"]
+    assert windows_attempt == "${{ steps.identity.outputs.run_attempt }}"
+    bound_platform = next(
+        step
+        for step in jobs["protected-verifier"]["steps"]
+        if step.get("name") == "Bind the mandatory native Windows compatibility canary"
+    )
+    assert (
+        bound_platform["env"]["RUN_ATTEMPT"]
+        == "${{ needs.qualification-windows.outputs.run_attempt }}"
+    )
+    publication = next(
+        step
+        for step in jobs["protected-verifier"]["steps"]
+        if step.get("with", {}).get("name") == "release-qualification-v2-attestation"
+    )
+    assert publication["with"]["overwrite"] is True
     verifier = workflow.split("  protected-verifier:", 1)[1]
     windows = workflow.split("  qualification-windows:", 1)[1].split("\n  test-full:", 1)[0]
 

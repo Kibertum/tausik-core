@@ -9,6 +9,14 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.18.0] — 2026-12-11
+
+- Standard verified workflow: short contracts, optional L2/L3 and signing, local proof of real checks, soft related scope, focused work checks, and compact agent instructions.
+- Faster per-call test selection, isolated hook fixtures and deletion-aware
+  formatting; remove redundant historical and split-smoke checks.
+- Existing `publish verify --tag` shows one missing release step without writes.
+  The existing protected signer can renew expired evidence without platform reruns.
+
 ## [1.17.0] — 2026-12-04
 
 ### Consumer startup and verification

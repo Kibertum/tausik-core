@@ -33,6 +33,38 @@ if str(_REPO / "scripts") not in sys.path:
 import verify_prepare as prep  # noqa: E402
 
 
+@pytest.mark.parametrize("state", ["unborn", "unstaged", "staged"])
+def test_real_formatter_accepts_tracked_deletion_but_still_refuses_a_missing_typo(tmp_path, state):
+    subprocess.run(["git", "init", "-q", str(tmp_path)], check=True)
+    removed = tmp_path / "removed.py"
+    removed.write_text("x=1\n", encoding="utf-8")
+    subprocess.run(["git", "add", "removed.py"], cwd=tmp_path, check=True)
+    if state != "unborn":
+        subprocess.run(
+            [
+                "git",
+                "-c",
+                "user.name=Test",
+                "-c",
+                "user.email=test@example.invalid",
+                "commit",
+                "-qm",
+                "Initial fixture",
+            ],
+            cwd=tmp_path,
+            check=True,
+        )
+    removed.unlink()
+    if state == "staged":
+        subprocess.run(["git", "add", "-u"], cwd=tmp_path, check=True)
+    live = tmp_path / "live.py"
+    live.write_text("x=1\n", encoding="utf-8")
+    prep.run(tmp_path, ["removed.py", "live.py"])
+    assert live.read_text(encoding="utf-8") == "x = 1\n"
+    with pytest.raises(prep.PreparationFailed):
+        prep.run(tmp_path, ["missing_typo.py", "live.py"])
+
+
 def _runner(*, code=0, out="", err=""):
     """A recording stand-in for subprocess.run."""
     calls: list[list[str]] = []

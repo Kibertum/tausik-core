@@ -264,3 +264,7 @@ class TestTaskDoneIntegration:
             assert "checklist_hard=false" in result
         finally:
             svc.be.close()
+
+
+# These tests exercise the explicitly selected strict workflow.
+pytestmark = pytest.mark.usefixtures("strict_workflow_config")

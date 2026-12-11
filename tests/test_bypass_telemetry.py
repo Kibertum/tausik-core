@@ -456,7 +456,9 @@ class TestAutoVerify:
         import service_verification
 
         monkeypatch.setattr(
-            project_config, "load_config", lambda: {"task_done": {"auto_verify": True}}
+            project_config,
+            "load_config",
+            lambda *a, **k: {"workflow_profile": "strict", "task_done": {"auto_verify": True}},
         )
         monkeypatch.setattr(
             project_config, "get_gates_for_trigger", lambda *a, **k: [{"name": "pytest"}]
@@ -490,7 +492,9 @@ class TestAutoVerify:
         import service_verification
 
         monkeypatch.setattr(
-            project_config, "load_config", lambda: {"task_done": {"auto_verify": True}}
+            project_config,
+            "load_config",
+            lambda *a, **k: {"workflow_profile": "strict", "task_done": {"auto_verify": True}},
         )
         monkeypatch.setattr(
             project_config, "get_gates_for_trigger", lambda *a, **k: [{"name": "pytest"}]
@@ -550,3 +554,7 @@ class TestHookSubprocessWiring:
         rc = self._run_hook("bash_firewall.py", project_dir, {})
         assert rc == 0
         assert _supervision_rows(_db_of(be)) == []
+
+
+# These tests exercise the explicitly selected strict workflow.
+pytestmark = pytest.mark.usefixtures("strict_workflow_config")

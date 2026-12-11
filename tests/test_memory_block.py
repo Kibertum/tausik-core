@@ -184,7 +184,7 @@ class TestSessionStartIntegration:
 class TestSkillsDocumentation:
     def test_start_skill_mentions_memory_block(self):
         path = os.path.join(
-            os.path.dirname(__file__), "..", "harness", "skills", "start", "SKILL.md"
+            os.path.dirname(__file__), "..", "harness", "skills", "start", "strict.md"
         )
         content = Path(path).read_text(encoding="utf-8")
         assert "tausik_memory_block" in content

@@ -17,7 +17,7 @@ from project_backend import SQLiteBackend
 from project_service import ProjectService
 from tausik_utils import ServiceError
 
-pytestmark = pytest.mark.qg0_substance
+pytestmark = [pytest.mark.qg0_substance, pytest.mark.usefixtures("strict_workflow_config")]
 
 REAL_TERSE_AC = "1. README exists. 2. Error if file already exists."
 VAGUE_RU_AC = "1. Работает корректно 2. Ошибка при пустом поле"

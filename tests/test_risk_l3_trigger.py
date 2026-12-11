@@ -181,7 +181,7 @@ class TestCheckL3Required:
         def scoped_config(tausik_dir=None):
             calls.append(tausik_dir)
             enabled = os.path.normcase(str(tausik_dir)) == os.path.normcase(str(target / ".tausik"))
-            return {"risk": {"l3_block_on_high": enabled}}
+            return {"workflow_profile": "strict", "risk": {"l3_block_on_high": enabled}}
 
         monkeypatch.setattr("project_config.load_config", scoped_config)
         blocking, _ = t.check_l3_required(conn, "t1", _risk_all_measured(0.9), project_root=target)
@@ -214,7 +214,7 @@ class TestTaskDoneIntegration:
         def scoped_config(tausik_dir=None):
             calls.append(tausik_dir)
             enabled = os.path.normcase(str(tausik_dir)) == os.path.normcase(str(target / ".tausik"))
-            return {"risk": {"l3_block_on_high": enabled}}
+            return {"workflow_profile": "strict", "risk": {"l3_block_on_high": enabled}}
 
         monkeypatch.setattr("project_config.load_config", scoped_config)
         svc = ProjectService(SQLiteBackend(str(target / ".tausik" / "tausik.db")))

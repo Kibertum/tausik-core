@@ -34,7 +34,7 @@ def test_the_demo_behaves_as_it_says_and_leaves_nothing_behind(capsys):
     assert project_cli_demo.run_demo() == 0
     out = capsys.readouterr().out
     # Each step's verdict is the REAL CLI's words, not a caption.
-    assert "verify-first" in out
+    assert "local-verification" in out
     assert "FAILED tests/test_calc.py::test_add" in out
     assert "Task 'fix-add' completed" in out
     assert "as described" in out

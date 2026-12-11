@@ -40,6 +40,7 @@ BS = "\\"
 def run_hook(script: str, payload: dict, env: dict | None = None) -> subprocess.CompletedProcess:
     full_env = {**os.environ, "CLAUDE_PROJECT_DIR": _REPO_ROOT}
     full_env.pop("TAUSIK_SKIP_HOOKS", None)
+    full_env.pop("TAUSIK_SKIP_PUSH_HOOK", None)
     if env:
         full_env.update(env)
     return subprocess.run(
@@ -473,7 +474,8 @@ class TestPushGateFollowsTheToolsDialect:
         assert self._commit("PowerShell").returncode == 0, self._commit("PowerShell").stderr
 
     @pytest.mark.parametrize("tool", ["Bash", "PowerShell"])
-    def test_a_real_push_is_still_gated_on_both_channels(self, tool):
+    def test_a_real_push_is_still_gated_on_both_channels(self, tool, monkeypatch):
+        monkeypatch.setenv("TAUSIK_SKIP_PUSH_HOOK", "1")
         r = run_hook(
             "git_push_gate.py",
             {"tool_name": tool, "tool_input": {"command": "git push --force"}},

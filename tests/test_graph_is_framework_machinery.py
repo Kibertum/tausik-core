@@ -458,3 +458,7 @@ class TestGraphShowReadsTheSymbolsItStores:
         out = self._capture(svc, root, "app/many.py")
         assert "more)" in out, "the cut must be named, not silent"
         assert out.count(":") >= MAX_SYMBOLS_SHOWN
+
+
+# These tests exercise the explicitly selected strict workflow.
+pytestmark = pytest.mark.usefixtures("strict_workflow_config")

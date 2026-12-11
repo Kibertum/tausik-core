@@ -10,9 +10,9 @@ TAUSIK встаёт поверх ИИ-агента, которым вы уже �
 
 **Где это стоит.** Поле называет эту дисциплину *harness engineering*: харнесс — это цикл агента, интерфейс инструментов, управление контекстом и механизмы контроля. TAUSIK — не харнесс: цикл и инструменты принадлежат Claude Code, Cursor, Codex и другим. Это слой проверки и контроля поверх них, и его отличие в том, что без доказательства ничто не считается сделанным.
 
-[![v1.17.0](https://img.shields.io/badge/version-v1.17.0-blue.svg)](https://github.com/Kibertum/tausik-core/releases)
-[![signed receipts: ed25519](https://img.shields.io/badge/signed%20receipts-ed25519-6f42c1.svg)](docs/ru/receipts.md)
-[![15124 tests](https://img.shields.io/badge/tests-15124-brightgreen.svg)](#доказательство-tausik-построен-на-tausik)
+[![v1.18.0](https://img.shields.io/badge/version-v1.18.0-blue.svg)](https://github.com/Kibertum/tausik-core/releases)
+[![optional audit: ed25519](https://img.shields.io/badge/optional%20audit-ed25519-6f42c1.svg)](docs/ru/receipts.md)
+[![15181 tests](https://img.shields.io/badge/tests-15181-brightgreen.svg)](#доказательство-tausik-построен-на-tausik)
 [![coverage 76%](https://img.shields.io/badge/coverage-76%25-green.svg)](#доказательство-tausik-построен-на-tausik)
 [![0 dependencies](https://img.shields.io/badge/dependencies-0-brightgreen.svg)](#что-внутри)
 [![License: Apache 2.0](https://img.shields.io/badge/license-Apache%202.0-blue.svg)](LICENSE)
@@ -22,21 +22,16 @@ TAUSIK встаёт поверх ИИ-агента, которым вы уже �
 
 ## Посмотрите, как он ловит ложь
 
-Это настоящий вывод `tausik demo` (около 10 секунд, без сети и без ключа LLM, в одноразовой песочнице):
+`tausik demo` запускает настоящий CLI в одноразовой песочнице без сети,
+ключа LLM и ключа подписи. Демонстрация проверяет три результата:
 
-```
-== The agent says "tests pass" without running them, and tries to close.
-   Error: QG-2 Implementation Gate failed: verify-first — QG-2: task 'fix-add' declares no relevant_files, so no verify run can certify it...
+1. Голословное «тесты прошли» не позволяет закрыть задачу без реальной проверки.
+2. Настоящий тест падает на намеренно сломанной реализации.
+3. После исправления проверка проходит, задача закрывается с локальной записью прогона.
 
-== The real check runs. The claim was false.
-   FAILED tests/test_calc.py::test_add - assert 0 == 4
-   1 failed in 0.09s
-   Receipt: signed (run #2, key bacfee7a6aef38ea).
-
-== The agent actually fixes the bug. Now the close goes through, with a receipt.
-   Receipt: signed (run #3, key bacfee7a6aef38ea).
-   Task 'fix-add' completed.
-```
+Standard по умолчанию сохраняет короткий контракт, реальные проверки и память проекта.
+L2/L3 и подписи необязательны; `strict` выбирается явно.
+См. [процесс и переход между профилями](docs/ru/workflow.md).
 
 Агент говорит «тесты прошли», не запуская их, и пытается закрыть задачу — отказ; настоящая проверка красная; закрытие проходит только после реальной правки. Запустите сами после установки: `.tausik/tausik demo`.
 
@@ -171,11 +166,13 @@ Run `tausik verify --task fix-mobile-button` first.
 Каждая функция и каждое исправление TAUSIK прошли через те же контрольные точки, что поставляются в коробке.
 
 - **Каждая задача закрыта с целью и критериями приёмки**, ни одна — без пройденной проверки.
-- **15124 тестов**; **76% покрытия строк** `scripts/` (обновить: `pytest tests/ --cov=scripts --cov-report=json:coverage.json`).
+- **15181 тестов**; **76% покрытия строк** `scripts/` (обновить: `pytest tests/ --cov=scripts --cov-report=json:coverage.json`).
 - **0 зависимостей ядра** — стандартная библиотека Python 3.11+; MCP-пакеты живут в изолированном `.tausik/venv/`.
 - **Одна объявленная точка проверки обновлений** — каждая попытка начать сессию отправляет анонимный GET на `api.github.com/repos/Kibertum/tausik-core/releases/latest`; более новая версия блокирует старт. Запрос не содержит имя проекта, путь, пользователя, версию схемы или установленную версию. `"updates": {"check": false}` в `.tausik/config.json` не отправляет запрос и разрешает старт с явным предупреждением о непроверенной версии. Отдельная кэшируемая проверка остаётся не чаще раза в сутки.
 
 ## Стандарт, на котором это стоит
+
+Историческая декларация ниже относится к `strict`; она не заявляет общее соответствие для `standard`.
 
 TAUSIK conforms to SENAR v1.5 Core, self-declared, as of 2026-09-23. [SENAR](https://senar.tech) — открытый инженерный стандарт разработки с ИИ; читать его, чтобы пользоваться TAUSIK, не нужно. Раскрытие, которое стандарт требует при заявлении: Ни одно SHALL не обрабатывается по §13.5, и ни одно SHOULD заявленного объёма не оставлено невнедрённым. **[TAUSIK и SENAR →](docs/ru/senar.md)** · **[Матрица соответствия →](docs/ru/senar-compliance-matrix.md)**
 

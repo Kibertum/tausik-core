@@ -1,74 +1,36 @@
 # AGENTS.md — AI Agent Onboarding
 
-**You are an AI agent working on a project that uses TAUSIK.**
-This document tells you what TAUSIK is, why it exists, and how to work with it.
+TAUSIK keeps task intent, real verification and project memory above the chosen harness.
 
-## What is TAUSIK?
+## Work cycle
 
-TAUSIK is a model-agnostic engineering governance framework implementing
-[SENAR v1.5 Core](https://senar.tech). It gives each change a task, goal,
-acceptance criteria, verification evidence and a recoverable history.
+1. Use MCP first. Open with `tausik_session_open`; load `tausik_task_show(mode="package")`.
+2. No code without a task: define goal, acceptance criteria and constraints, then `tausik_task_start`.
+3. Implement and run focused checks. Record material decisions, progress and failed approaches.
+4. Run `tausik_verify`; record AC evidence; close with `tausik_task_done(ac_verified=true)`.
+5. Commit, push and publish within the owner's authorization. An earlier authorization remains valid.
 
-## Your First 60 Seconds
+`workflow_profile=standard` is the default. Related scope deviations warn; extend scope with
+`add_scope_paths` and a short `scope_reason`. CI, secrets, installed runtime paths and explicit
+exclusions stay protected. L2/L3 and signed receipts are optional. `strict` enables the additional
+contract explicitly. Quick checks do not replace final verification.
 
-1. Use MCP `tausik_*`; use `.tausik/tausik` only as fallback.
-2. Open the session, then load work with `tausik_task_show` in `package` mode
-   (CLI: `task show <slug> --package`). Use full output only for targeted detail.
-3. Hosts without slash commands execute `harness/skills/<name>/SKILL.md`.
+## Core development
 
-References: [agent quickstart](docs/en/agent-quickstart.md),
- [MCP](docs/en/mcp.md), [CLI](docs/en/cli.md), [skills](docs/en/skills.md),
- [Windows shell](docs/en/windows-shell.md).
+- Change source in `scripts/`, `harness/` and `bootstrap/`; use bootstrap to update deployed copies.
+- After redeployment, use a fresh MCP process or the documented CLI fallback.
+- The CLI calls the service; the backend owns DB writes. Do not write the DB directly.
+- Test changed behavior, including meaningful failure cases. Parametrize input matrices; avoid
+  duplicate, trivial and mock-only tests. Run `python scripts/audit_pytest_dedupe.py`.
+- Code and comments are in English. Project knowledge goes to `tausik_memory_*`.
+- Preserve unrelated edits and running operation identities. Save a handoff when context changes.
 
-## Host contract
+Use the owner's language. Lead with the outcome, evidence and remaining work.
 
-Claude, Codex, Kilo/GLM, Cursor, Qwen and headless agents use the same MCP and
-DB. Hooks enforce rules only where the host supports and trusts them; otherwise
-the agent calls session/task operations itself. Never write project knowledge to
-`~/.claude/`; use `tausik_memory_*`. See
-[model providers](docs/en/model-providers.md) for the enforcement matrix.
-
-## The Rules You Must Follow
-
-1. **No code without a task.** Always create a task (`tausik_task_quick` or `/plan`) before writing code.
-2. **QG-0: Define before you start.** Every task needs a goal and acceptance criteria before `task start`. No exceptions.
-3. **QG-2: Prove before you close.** Log AC verification evidence via `task log`, then `task done --ac-verified`. No shortcuts.
-4. **Log your progress.** Use `tausik_task_log` after each significant step.
-5. **Document dead ends.** Failed approach? `tausik_dead_end "what" "why"` — so the next session doesn't repeat it.
-6. **Session limit: 180 minutes.** Use `/checkpoint` to save progress. Use `/end` to close properly.
-7. **Ask before committing.** Never `git commit` or `git push` without user confirmation.
-8. **MCP-first.** Prefer MCP tools over CLI bash commands.
-
-## Testing discipline (agents) — HARD RULES
-
-When you touch TAUSIK core (`scripts/`, `scripts/hooks/`, MCP handlers, gates), or write tests in any project that uses TAUSIK:
-
-1. **Add or extend tests that align with files you changed** so scoped `pytest` on `task done` / `verify --task` stays meaningful.
-2. Call **`tausik_verify`** before closure.
-3. **Do not duplicate tests.** If a new test has the same structure as an existing one and only differs in inputs — **use `@pytest.mark.parametrize`**. Never add 5 tests where one parametrized test covers the same matrix. Run `python scripts/audit_pytest_dedupe.py` to check.
-4. **Do not write tests on trivial getters / `assert callable(f)` / `hasattr(obj, 'attr')` / `assert x is not None` without behavior check** — these tests catch zero bugs and inflate suite time. If the only signal is "the import works", remove the test.
-5. **Do not write mock-only tests** where 100% of meaningful calls are mocks and no real code path runs. The test must exercise the SUT.
-6. **Do not write tests on implementation detail** (exact log strings, private method names, exact SQL syntax). Test behavior, not implementation.
-7. **Security-sensitive paths** (hooks, auth, billing, payment) are **not** exempt — gates and verify-cache rules treat them **stricter**, not looser.
-
-Details, anti-patterns, fake-test detector list: **[docs/en/testing-principles.md](docs/en/testing-principles.md)** · [RU](docs/ru/testing-principles.md).
-
-## Work Cycle
-
-Abbreviated spine: session open (`/start` ↔ `harness/skills/start/SKILL.md` + `tausik_session_*`) → plan (`/plan`, `task_quick`) → **`tausik_task_start` (QG-0)** → implement + `tausik_task_log`/`tausik_dead_end` → **`tausik_verify`** → **`tausik_task_done` (QG‑2)** → optional `/ship` → `/end`.
-
-Canonical narrative + branching detail: **[docs/en/workflow.md](docs/en/workflow.md)** — keep that file authoritative; this header only orients newcomers.
-
-## On-demand references
-
-- Full contract: [workflow](docs/en/workflow.md),
-  [agent contract](docs/en/agent-contract.md), [known limitations](docs/en/known-limitations.md).
-- Core: `scripts/project.py` → service → backend; gates in `scripts/gate_runner.py`;
-  MCP in `harness/claude/mcp/project/server.py`; bootstrap in `bootstrap/bootstrap.py`.
-- Details: [architecture](docs/en/architecture.md),
-  [testing](docs/en/testing-principles.md), [hooks](docs/en/hooks.md).
-
-The CLI never touches the DB directly. Service validates; backend executes.
+On demand: [workflow](docs/en/workflow.md), [testing](docs/en/testing-principles.md),
+[architecture](docs/en/architecture.md), [CLI](docs/en/cli.md),
+[Windows shell](docs/en/windows-shell.md). Hosts without slash commands read
+`harness/skills/<name>/SKILL.md`.
 
 ## Answer shape
 
@@ -80,6 +42,13 @@ The CLI never touches the DB directly. Service validates; backend executes.
 - Steps: numbered, one action each, last ≤2 min; ≤5/group unless more needed; tangent last; estimate if useful.
 - PRE-SEND: delete announcements, recaps, side branches, empty hedges; first line = next action; last = current state.
 
+
+## Test discipline
+
+File changes alone do not require tests. Reuse behavioral coverage; remove redundant existence, wording/count, import-only and mock-only checks. Preserve security and public contracts. Details: `docs/en/testing-principles.md`.
+
+
+References: [limitations](docs/en/known-limitations.md), [MCP inventory](docs/en/mcp.md).
 
 <!-- DYNAMIC:START -->
 <!-- DYNAMIC:END -->

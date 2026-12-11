@@ -7,7 +7,7 @@ import hashlib
 import json
 import os
 import sqlite3
-import sys
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -290,7 +290,25 @@ def test_canary_scan_requires_all_four_sinks():
         ac.scan_canary({"db": "safe"}, "canary")
 
 
-def test_real_service_cli_mcp_and_hook_entry_points_produce_a_red_observation(tmp_path, capsys):
+@pytest.mark.parametrize("inherited_ticket", [False, True], ids=["clean", "ambient-grace"])
+def test_real_service_cli_mcp_and_hook_entry_points_produce_a_red_observation(
+    tmp_path, capsys, monkeypatch, inherited_ticket
+):
+    ambient = tmp_path / "ambient"
+    ambient.mkdir()
+    marker = ambient / ".push_ticket.consumed.json"
+    if inherited_ticket:
+        marker.write_text(
+            json.dumps(
+                {
+                    "schema_version": 1,
+                    "expires_at": (datetime.now(timezone.utc) + timedelta(minutes=5)).isoformat(),
+                }
+            ),
+            encoding="utf-8",
+        )
+        monkeypatch.setenv("TAUSIK_PUSH_TICKET_PATH", str(ambient / ".push_ticket.json"))
+    monkeypatch.chdir(tmp_path)
     tausik_dir = tmp_path / ".tausik"
     tausik_dir.mkdir()
     backend = SQLiteBackend(str(tausik_dir / "tausik.db"))
@@ -309,7 +327,7 @@ def test_real_service_cli_mcp_and_hook_entry_points_produce_a_red_observation(tm
     capsys.readouterr()
 
     handler_dir = ROOT / "harness" / "claude" / "mcp" / "project"
-    sys.path.insert(0, str(handler_dir))
+    monkeypatch.syspath_prepend(str(handler_dir))
     from handlers import _dispatch_tool
 
     recorder.probe_mcp(
@@ -320,6 +338,8 @@ def test_real_service_cli_mcp_and_hook_entry_points_produce_a_red_observation(tm
     )
 
     env = dict(os.environ, CLAUDE_PROJECT_DIR=str(tmp_path))
+    env.pop("TAUSIK_SKIP_PUSH_HOOK", None)
+    env["TAUSIK_PUSH_TICKET_PATH"] = str(tausik_dir / ".push_ticket.json")
     git_hook = ROOT / "scripts" / "hooks" / "git_push_gate.py"
     stop_hook = ROOT / "scripts" / "hooks" / "session_cleanup_check.py"
 
@@ -356,6 +376,7 @@ def test_real_service_cli_mcp_and_hook_entry_points_produce_a_red_observation(tm
         (FIXTURES / "integration-census-v1.json").read_text(encoding="utf-8")
     )
     assert len(svc.task_logs("contract-task")) == 2
+    assert marker.exists() == inherited_ticket
     backend.close()
 
 

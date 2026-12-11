@@ -21,15 +21,33 @@ def test_ble001_enabled_in_config():
 
 
 def test_no_unannotated_blind_except_whole_tree():
-    # Whole committed tree (ruff respects .gitignore → skips .claude/.tausik).
-    # Covers harness/**/mcp too, not just CI-linted paths, so `ruff check .`
-    # stays clean under BLE001.
-    proc = subprocess.run(
-        [sys.executable, "-m", "ruff", "check", "--select", "BLE001", "."],
+    # Check the shipped tree. Untracked historical operational scratch is not
+    # release input. Batches stay below Windows' command-line length limit.
+    inventory = subprocess.run(
+        ["git", "ls-files", "-z", "--", "*.py"],
         cwd=_REPO,
         capture_output=True,
-        text=True, encoding="utf-8",
+        stdin=subprocess.DEVNULL,
+        check=True,
     )
-    # ruff exits 0 when no violations remain; any BLE001 line = a new blind catch.
-    assert "BLE001" not in proc.stdout, f"unannotated blind except found:\n{proc.stdout}"
-    assert proc.returncode == 0, proc.stdout + proc.stderr
+    paths = [os.fsdecode(p) for p in inventory.stdout.split(b"\0") if p]
+    paths = [p for p in paths if os.path.isfile(os.path.join(_REPO, p))]
+    assert paths, "No shipped Python files found"
+    for offset in range(0, len(paths), 100):
+        proc = subprocess.run(
+            [
+                sys.executable,
+                "-m",
+                "ruff",
+                "check",
+                "--select",
+                "BLE001",
+                *paths[offset : offset + 100],
+            ],
+            cwd=_REPO,
+            capture_output=True,
+            stdin=subprocess.DEVNULL,
+            text=True,
+            encoding="utf-8",
+        )
+        assert proc.returncode == 0, proc.stdout + proc.stderr

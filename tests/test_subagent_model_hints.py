@@ -24,7 +24,7 @@ class TestSkillHints:
         assert "Opus 4.8" in text
 
     def test_ship_documents_the_one_family_reviewer(self):
-        text = _read("harness", "skills", "ship", "SKILL.md")
+        text = _read("harness", "skills", "ship", "strict.md")
         assert "Subagent route (phase=code-review)" in text
         # 1.11.6: one model family per environment — the review-phase guidance
         # documents the same-family reviewer, not a foreign-family pull.
@@ -66,6 +66,6 @@ class TestAdvisoryNotMandatory:
         # `end` references a subagent inline without a model= hint. The drift
         # check keys on the guidance marker, NOT on model= in every Agent call,
         # so this legacy skill must pass without carrying the hint.
-        text = _read("harness", "skills", "end", "SKILL.md")
+        text = _read("harness", "skills", "end", "strict.md")
         assert "subagent" in text.lower()
         assert "Subagent model (phase=" not in text  # not required to carry it

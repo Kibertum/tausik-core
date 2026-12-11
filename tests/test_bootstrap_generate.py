@@ -302,3 +302,7 @@ class TestSyncAcrossIdes:
             assert marker in agents, f"AGENTS.md missing: {marker!r}"
             assert marker in cursor, f".cursorrules missing: {marker!r}"
             assert marker in qwen, f"QWEN.md missing: {marker!r}"
+
+
+# These tests exercise the explicitly selected strict workflow.
+pytestmark = pytest.mark.usefixtures("strict_workflow_config")

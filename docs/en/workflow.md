@@ -4,6 +4,51 @@
 
 <!-- doc-map: reader=user; zone=getting-started -->
 
+## Default workflow
+
+The default `workflow_profile` is `standard`: define goal, acceptance criteria
+and constraints; start the task; implement; run real checks; record acceptance
+evidence; close. Plans, estimates, intermediate step evidence and external review
+are optional. A large diff or absent impact metadata never silently enables strict.
+
+Use `tausik verify --task <slug> --quick` during work. This skips preparation and
+ceremony gates, retains focused configured checks and cannot certify completion.
+Run `tausik verify --task <slug>` before done. The complete configured task check
+set must pass; release qualification remains a separate whole-product check.
+`task done --ac-verified` finds the local run automatically. It does not rerun
+the heavy checks. Failed, missing, incomplete, foreign or stale evidence refuses
+closure. Source, tests, contract and check configuration changes invalidate proof.
+
+Related scope deviations warn. Extend the contract with MCP `add_scope_paths`
+and `scope_reason`, or CLI `task update <slug> --add-scope-paths <paths>`.
+CI, secrets, installed TAUSIK runtime paths and explicit deny lists still block.
+Review security, DB migration, billing and infrastructure changes when warranted;
+standard does not require L2/L3 or an L1 review record.
+
+### Profiles and migration
+
+| Setting | Meaning |
+|---|---|
+| `workflow_profile: light` | Minimal accompaniment; real completion checks remain mandatory |
+| `workflow_profile: standard` | Default short contract, scope advice and local verification record |
+| `workflow_profile: strict` | Explicit legacy enforcement and configured review routes |
+| `audit.signed_receipts: true` | Optional signed verification for external audit |
+
+An explicitly stored legacy `governance_profile: full` retains strict behavior
+until the owner selects `workflow_profile: standard`. An absent legacy selector
+uses standard. `memory-only` remains a separate backlog/memory footprint without
+Done Gate; it is not the new light profile. Old tasks and signed receipts remain
+readable. Profile changes do not erase or relabel historical failures.
+
+Re-run bootstrap after changing the profile to refresh generated instructions.
+Custom owner-authored instructions are preserved. Normal CLI and MCP share the
+same policy; host adapters retain task binding and protected-action authorization.
+
+## Strict profile reference
+
+The detailed ceremony below describes the explicit strict workflow. Use the
+default cycle above for light and standard.
+
 TAUSIK is designed for pair work: the engineer writes in free form, the AI agent
 interprets and executes. No special commands to memorize —
 just describe what you want to do.

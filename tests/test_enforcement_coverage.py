@@ -445,3 +445,7 @@ def test_describe_enforcement_names_the_permission_shape():
 
     text = describe_enforcement({"hooks": 0, "plugins": 2, "permissions": 5})
     assert text == "2 plugins and 5 permission rules"
+
+
+# These tests exercise the explicitly selected strict workflow.
+pytestmark = pytest.mark.usefixtures("strict_workflow_config")

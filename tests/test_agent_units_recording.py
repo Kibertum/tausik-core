@@ -288,3 +288,7 @@ class TestCallCounterHook:
             assert s2.be.meta_get("tool_calls:t1") is None
         finally:
             s2.be.close()
+
+
+# These tests exercise the explicitly selected strict workflow.
+pytestmark = pytest.mark.usefixtures("strict_workflow_config")

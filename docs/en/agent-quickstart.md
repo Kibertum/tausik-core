@@ -4,6 +4,24 @@
 
 <!-- doc-map: reader=agent; zone=getting-started -->
 
+## Standard workflow (default in 1.18)
+
+Start a task with a goal, observable acceptance criteria and constraints. Implement,
+run final `tausik_verify`, then close with `tausik_task_done(ac_verified=true)` and
+concise AC evidence. The service finds the matching local run; keys and manual
+handles are not required. Missing, failed or changed inputs prevent Done.
+
+Use `verify --task <slug> --quick` for optional checks during work. An unchanged
+passing final result survives a later successful quick check. Record useful
+decisions and dead ends; intermediate reports and external L2/L3 are optional.
+Related scope changes warn; protected paths and explicit exclusions remain guarded.
+
+See [workflow](workflow.md) for the canonical default cycle and profile migration.
+Host connection below applies to every profile. The retained detailed cycle and
+negative-case/signing refusals below describe **explicit strict settings**.
+
+## Strict workflow and host reference
+
 You are an AI agent. This page is written for you, in the order you will need
 it: how to connect the framework to a project on the host you are running in,
 how to check that it is actually there, and how to do work once it is — as

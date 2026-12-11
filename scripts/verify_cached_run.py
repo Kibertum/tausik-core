@@ -147,6 +147,33 @@ def run_gates_with_cache(
     if (early := refuse_invalid_relevant_files(files, slug, append_notes_fn, details)) is not None:
         return early
 
+    from workflow_policy import config_for, signed_receipts
+    from verify_run_record import _project_dir_from_conn
+    from local_verification import snapshot as local_snapshot, store as store_local
+    import os
+
+    local_root = _project_dir_from_conn(conn)
+    local_mode = not signed_receipts(config_for(os.path.join(local_root, ".tausik")))
+    try:
+        local_before = (
+            local_snapshot(conn, slug, local_root, files)
+            if local_mode and slug and files and trigger == "verify"
+            else None
+        )
+    except (ValueError, OSError) as exc:
+        return (
+            False,
+            [
+                {
+                    "name": "verification-inputs",
+                    "passed": False,
+                    "severity": "block",
+                    "output": f"Cannot inspect verification inputs: {exc}. Fix the named input and retry verify.",
+                }
+            ],
+            "inputs-unavailable",
+        )
+
     # verify-handle-dies-on-a-tasks-own-export-file: the WRITE half of the
     # subtraction. This very run rewrites `tausik/tasks/<slug>.md` (declared
     # scope, run number, receipt), so a hash that included it could not agree
@@ -158,7 +185,7 @@ def run_gates_with_cache(
     files_hash = compute_files_hash(coverage)
     gate_signature = resolve_gate_signature(trigger)
     cache_command = _build_cache_command(trigger, files, gate_signature=gate_signature)
-    cache_ok = is_cache_allowed(files)
+    cache_ok = is_cache_allowed(files) and not local_mode
 
     # l26-verify-git-diff-wire: describe the declared scope ALWAYS, not only
     # when the cache is in play. A security-sensitive declared set bypasses the
@@ -471,6 +498,27 @@ def run_gates_with_cache(
             # defect: `task done` could not tell it apart from a run whose
             # evidence exists.
             return False, [*results, record_failure_result(exc)], RECORD_FAILED_STATUS
+        if local_before is not None and trigger == "verify" and passed and has_real_pass:
+            if local_before != local_snapshot(conn, slug, local_root, files):
+                conn.execute(
+                    "UPDATE verification_runs SET exit_code=1, summary=? WHERE id=?",
+                    ("Inputs changed while checks ran", details["run_id"]),
+                )
+                conn.commit()
+                return (
+                    False,
+                    [
+                        *results,
+                        {
+                            "name": "verification-inputs",
+                            "passed": False,
+                            "severity": "block",
+                            "output": "Inputs changed while checks ran; run verify again.",
+                        },
+                    ],
+                    "inputs-changed",
+                )
+            store_local(conn, details["run_id"], slug, files, local_before, results)
         # SIGNER_UNAVAILABLE: a key is configured and the receipt was not signed.
         # This used to be a printed WARNING on a green, closable run.
         if passed and details is not None and details.get("receipt_status") == "error":

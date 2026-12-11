@@ -178,7 +178,7 @@ def test_capacity_is_not_extended(monkeypatch):
     for extends in ([], [300]):
         be = _FakeBackend(extends, 64)
         svc = _FakeService(be, 64)
-        status_view.build_status_view(svc, include_rich=True)
+        status_view.build_status_view(svc, include_rich=True, verbose=True)
         caps.append(be.capacity_called_with)
 
     assert caps[0] == caps[1] == [200], (

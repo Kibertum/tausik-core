@@ -54,7 +54,11 @@ def test_default_policy_does_not_add_a_second_agent_blocker(monkeypatch):
 
     monkeypatch.setattr("service_review_gate.external_agent_review_enabled", lambda _service: False)
     report = {"blocking_failures": []}
-    assert not enforce_assurance_review(object(), {}, "task", None, report)
+    monkeypatch.setattr(
+        "workflow_policy.config_for", lambda _path: {"workflow_profile": "standard"}
+    )
+    service = type("Service", (), {"tausik_dir": lambda self: ".tausik"})()
+    assert not enforce_assurance_review(service, {}, "task", None, report)
     assert report["blocking_failures"] == []
 
 

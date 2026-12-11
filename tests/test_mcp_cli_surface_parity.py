@@ -32,6 +32,8 @@ from project_backend import SQLiteBackend
 from project_parser import build_parser
 from project_service import ProjectService
 
+pytestmark = pytest.mark.workflow_standard
+
 PROJECT_PY = os.path.join(os.path.dirname(__file__), "..", "scripts", "project.py")
 
 

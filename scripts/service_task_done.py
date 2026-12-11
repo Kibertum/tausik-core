@@ -108,6 +108,9 @@ class TaskDoneReportMixin:
     """
 
     be: SQLiteBackend
+    if TYPE_CHECKING:
+
+        def tausik_dir(self) -> str: ...
 
     def _task_done_report(
         self,
@@ -303,8 +306,9 @@ class TaskDoneReportMixin:
 
         # A failure the framework itself saw closes with a dead end or a stated reason (1.10).
         from dead_end_gate import check as dead_end_check
+        from workflow_policy import is_strict
 
-        if msg := dead_end_check(self.be, task):
+        if is_strict(self.tausik_dir()) and (msg := dead_end_check(self.be, task)):
             report["blocking_failures"].append({"stage": "knowledge", "message": msg})
             return report
         # SENAR Rule 8; --no-knowledge refused for complex/defect tasks (v1.3.4).
@@ -312,7 +316,7 @@ class TaskDoneReportMixin:
         notes = task.get("notes") or ""
         is_complex = (task.get("complexity") or "").lower() == "complex"
         is_defect = bool(task.get("defect_of"))
-        if no_knowledge and (is_complex or is_defect):
+        if no_knowledge and (is_complex or is_defect) and is_strict(self.tausik_dir()):
             reason = "complex" if is_complex else "defect"
             report["blocking_failures"].append(
                 {
@@ -416,7 +420,11 @@ class TaskDoneReportMixin:
             from risk_l3_trigger import check_l3_required
 
             project_root = os.path.dirname(self.tausik_dir())  # type: ignore[attr-defined]
-            l3_block, l3_note = check_l3_required(self.be._conn, slug, risk, project_root)
+            l3_block, l3_note = (
+                check_l3_required(self.be._conn, slug, risk, project_root)
+                if is_strict(self.tausik_dir())
+                else (False, "")
+            )
             if l3_block:
                 report["blocking_failures"].append(
                     {"stage": "risk", "gate": "l3-review", "message": l3_note}
@@ -487,5 +495,9 @@ class TaskDoneReportMixin:
             _redeem_verify_handle(self.be, slug, report)
         __import__("task_baseline").release(self.tausik_dir(), slug)  # type: ignore[attr-defined]
         report["ok"] = True
-        report["message"] = " ".join(msgs)
+        if is_strict(self.tausik_dir()):
+            report["message"] = " ".join(msgs)
+        else:
+            report["message"] = msgs[0]
+            report["warnings"] = [knowledge_warning] if _journal_shows_a_refutation(notes) else []
         return report

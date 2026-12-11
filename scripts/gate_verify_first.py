@@ -192,6 +192,18 @@ def enforce_verify_first(
         )
         return
 
+    from workflow_policy import signed_receipts
+
+    if not signed_receipts(cfg):
+        from local_verification import check
+
+        ok, note = check(svc.be._conn, slug, _project_dir(svc), relevant_files)
+        if ok:
+            svc.be.task_append_notes(slug, note)
+        else:
+            _block(report, "local-verification", note, f"{_CLI} verify --task {slug}")
+        return
+
     if not verify_gates:
         return  # no heavy gates configured, nothing to enforce
 

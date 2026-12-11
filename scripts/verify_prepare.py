@@ -142,6 +142,25 @@ def format_targets(
         if suffixes and Path(raw).suffix not in suffixes:
             continue
         mapped = map_format_target(root, raw)
+        if not os.path.lexists(Path(root) / mapped):
+            deleted = subprocess.run(
+                ["git", "ls-files", "--deleted", "-z", "--", mapped],
+                cwd=root,
+                capture_output=True,
+                stdin=subprocess.DEVNULL,
+                timeout=10,
+            )
+            if deleted.returncode == 0 and deleted.stdout:
+                continue  # Keep deletions in proof scope; there are no bytes to format.
+            staged_deletion = subprocess.run(
+                ["git", "diff", "HEAD", "--name-only", "--diff-filter=D", "-z", "--", mapped],
+                cwd=root,
+                capture_output=True,
+                stdin=subprocess.DEVNULL,
+                timeout=10,
+            )
+            if staged_deletion.returncode == 0 and staged_deletion.stdout:
+                continue
         key = mapped.replace("\\", "/")
         if key in seen:
             continue

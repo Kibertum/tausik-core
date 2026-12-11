@@ -16,6 +16,11 @@ def add_verify_parsers(sub: Any) -> None:
     vp = sub.add_parser("verify", help="Run scoped quality gates")
     vp.add_argument("--task")
     vp.add_argument(
+        "--quick",
+        action="store_true",
+        help="Run focused work checks without preparation or a closable final proof.",
+    )
+    vp.add_argument(
         "--tasks",
         nargs="+",
         default=None,

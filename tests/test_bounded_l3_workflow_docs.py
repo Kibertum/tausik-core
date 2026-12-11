@@ -8,7 +8,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 
 CROSSCUTTING_SCOPE = [
-    "harness/skills/ship/SKILL.md",
+    "harness/skills/ship/strict.md",
     "harness/claude/subagents/tausik-external-reviewer.md",
     "docs/en/workflow.md",
     "docs/en/assurance.md",
@@ -22,7 +22,7 @@ def _text(relative: str) -> str:
 
 
 def test_ship_and_external_reviewer_use_cohort_commands_and_two_round_cap():
-    ship = _text("harness/skills/ship/SKILL.md")
+    ship = _text("harness/skills/ship/strict.md")
     reviewer = _text("harness/claude/subagents/tausik-external-reviewer.md")
 
     assert "review cohort-open" in ship

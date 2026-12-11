@@ -43,6 +43,7 @@ def cmd_verify(svc: Any, args: Any) -> None:
 
     task_slug = getattr(args, "task", None)
     scope = getattr(args, "scope", "manual")
+    quick = bool(getattr(args, "quick", False))
 
     cohort_slugs = getattr(args, "tasks", None)
     hierarchy = None
@@ -50,6 +51,8 @@ def cmd_verify(svc: Any, args: Any) -> None:
         if getattr(args, kind, None):
             hierarchy = (kind, getattr(args, kind))
     if hierarchy or cohort_slugs:
+        if quick:
+            raise ServiceError("verify --quick supports one task; use --task <slug>.")
         if task_slug:
             # Two verification intents named, one silently chosen — the exact
             # shape `task done` refuses for --verify/--verify-handle. The
@@ -130,7 +133,9 @@ def cmd_verify(svc: Any, args: Any) -> None:
     # the same week. A flag is weaker still, because nobody even asks. Opting out is
     # explicit and says so; `bootstrap_drift` alone was 56 red runs in one month.
     prepared: list[str] = []
-    if getattr(args, "no_prepare", False):
+    if quick:
+        print("WORK CHECK: focused checks; final verify is still required before done.")
+    elif getattr(args, "no_prepare", False):
         print(
             "PREPARATION SKIPPED by --no-prepare. `ruff_format` and `bootstrap_drift` are "
             "judged on the tree exactly as it stands."
@@ -175,7 +180,7 @@ def cmd_verify(svc: Any, args: Any) -> None:
         report = svc.run_verify_for_task(
             task_slug,
             scope=scope,
-            trigger="verify",
+            trigger="check" if quick else "verify",
             no_tests_expected=bool(getattr(args, "no_tests_expected", False)),
         )
     except ServiceError as exc:

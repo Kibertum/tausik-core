@@ -257,7 +257,12 @@ def main() -> int:
     # scope-bounded — it does NOT inherit the legacy 'undeclared = unrestricted'
     # freedom, or a worker sub-agent could sprawl. Block edits until it declares
     # scope (checked before the fail-open below).
-    offender = delegated_missing_scope(acls, _delegated_slugs(db_path))
+    from workflow_policy import config_for, resolve_profile
+    from scope_policy import decision
+
+    config = config_for(os.path.join(project_dir, ".tausik"))
+    strict = resolve_profile(config) == "strict"
+    offender = delegated_missing_scope(acls, _delegated_slugs(db_path)) if strict else None
     if offender is not None:
         print(
             f"BLOCKED: delegated task '{offender}' has no scope_paths — a worker "
@@ -275,17 +280,37 @@ def main() -> int:
     # None)` disabled the ACL globally — a scope-declaring task could be
     # nullified by an unrelated undeclared sibling, or by keeping one active
     # on purpose).
-    if not acls or not has_declared_scope(acls):
+    if strict and (not acls or not has_declared_scope(acls)):
         return _allow_with_forecast(project_dir, event)  # legacy freedom
 
-    outside = [rel for rel in rels if not scope_allows(rel, acls)]
+    patterns = [p for _slug, entries in declared_acls(acls) for p in entries]
+    verdicts = {
+        rel: decision(
+            rel,
+            declared=patterns,
+            config=config,
+            explicit_empty=any(raw is not None and _scope_empty(raw) for _slug, raw in acls),
+        )
+        for rel in rels
+    }
+    outside = [rel for rel in rels if verdicts[rel] != "allow"]
     if not outside:
         return _allow_with_forecast(project_dir, event)
+    blocked = [rel for rel in outside if verdicts[rel] == "block"]
+    if not blocked:
+        slug = acls[0][0] if acls else "<task>"
+        print(
+            f"WARN: related files outside scope: {', '.join(outside)}. "
+            f"Record the reason and extend scope: `{widen_command(slug, outside)}`.",
+            file=sys.stderr,
+        )
+        return _allow_with_forecast(project_dir, event)
+    outside = blocked
     rel = outside[0]
 
     declared = declared_acls(acls)
     acl_lines = "\n".join(f"  {slug}: {patterns}" for slug, patterns in declared)
-    first_slug = declared[0][0]
+    first_slug = declared[0][0] if declared else (acls[0][0] if acls else "<task>")
     rel = rel.replace("\\", "/")
     print(
         f"BLOCKED: '{rel}' is outside the declared scope of the active task(s) "

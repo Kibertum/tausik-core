@@ -50,7 +50,14 @@ def refuse_conflicting_flags(args: Any) -> None:
         )
 
 
-def widen(svc: Any, slug: str, add: list[str], *, execution_lease_id: int | None = None) -> str:
+def widen(
+    svc: Any,
+    slug: str,
+    add: list[str],
+    *,
+    execution_lease_id: int | None = None,
+    reason: str | None = None,
+) -> str:
     """Add `add` to the task's declared scope. Returns what a reader needs to see."""
     from project_service import ServiceError
 
@@ -73,6 +80,8 @@ def widen(svc: Any, slug: str, add: list[str], *, execution_lease_id: int | None
     if execution_lease_id is not None:
         fields["_execution_lease_id"] = execution_lease_id
     svc.task_update(slug, **fields)
+    if reason:
+        svc.task_log(slug, f"Scope extended: {', '.join(new)}. Reason: {reason.strip()}")
     said = f"Task '{slug}': scope widened by {', '.join(new)} ({len(current) + len(new)} total)."
     if already:
         said += f" Already declared: {', '.join(already)}."
@@ -87,6 +96,29 @@ def widen_command(slug: str, blocked: list[str]) -> str:
     exists to remove, and the half where a path goes missing.
     """
     return f"{CLI} task update {slug} --add-scope-paths " + " ".join(sorted(set(blocked)))
+
+
+def update_with_scope(svc: Any, args: dict) -> str:
+    """Apply one task update and record an explained scope extension."""
+    from project_service import ServiceError
+
+    fields = {k: v for k, v in args.items() if k not in {"slug", "add_scope_paths", "scope_reason"}}
+    added: list[str] = []
+    reason = str(args.get("scope_reason") or "").strip()
+    if args.get("add_scope_paths") is not None:
+        if "scope_paths" in fields:
+            raise ServiceError("Use scope_paths to replace scope or add_scope_paths to extend it.")
+        if not reason:
+            raise ServiceError("Add scope_reason explaining why the related files are needed.")
+        if not args["add_scope_paths"]:
+            raise ServiceError("add_scope_paths needs at least one path.")
+        current = declared_paths(svc, args["slug"])
+        added = list(dict.fromkeys(p for p in args["add_scope_paths"] if p not in current))
+        fields["scope_paths"] = current + added
+    result = svc.task_update(args["slug"], **fields) if fields else "No fields to update."
+    if added:
+        svc.task_log(args["slug"], f"Scope extended: {', '.join(added)}. Reason: {reason}")
+    return result
 
 
 if __name__ == "__main__":  # pragma: no cover - exercised via the CLI

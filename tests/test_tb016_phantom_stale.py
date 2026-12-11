@@ -70,7 +70,7 @@ def _stub_verify_gates(monkeypatch):
 
     monkeypatch.setattr(
         "project_config.load_config",
-        lambda *a, **k: {"task_done": {"auto_verify": False}},
+        lambda *a, **k: {"workflow_profile": "strict", "task_done": {"auto_verify": False}},
     )
     monkeypatch.setattr("project_config.get_gates_for_trigger", fake)
 

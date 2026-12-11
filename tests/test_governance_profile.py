@@ -84,6 +84,7 @@ def test_cursor_and_agents_rules_describe_the_light_backlog(tmp_path):
         assert "No code without a task" not in text
 
 
+@pytest.mark.workflow_standard
 def test_generated_rules_switch_profiles_idempotently_but_custom_rules_survive(tmp_path):
     generate_agents_md(str(tmp_path), "infra", ["ansible"])
     generate_agents_md(str(tmp_path), "infra", ["ansible"], governance_profile="memory-only")
@@ -93,7 +94,7 @@ def test_generated_rules_switch_profiles_idempotently_but_custom_rules_survive(t
     generate_agents_md(str(tmp_path), "infra", ["ansible"], governance_profile="memory-only")
     assert path.read_bytes() == memory_only
     generate_agents_md(str(tmp_path), "infra", ["ansible"], governance_profile="full")
-    assert b"No code without a task" in path.read_bytes()
+    assert b"Close only with current passing verification" in path.read_bytes()
 
     custom = tmp_path / "custom"
     custom.mkdir()

@@ -67,6 +67,8 @@ def source_test_edges_for_relevant(
     sources: list[str], *, root: str | None = None
 ) -> dict[str, dict[str, tuple[str, ...]]]:
     """Resolve per-source test edges in one test-tree and repository scan."""
+    if not sources:
+        return {}
     base = root or os.getcwd()
     normalized = [source.replace("\\", "/") for source in sources]
     edges: dict[str, dict[str, list[str]]] = {source: {} for source in normalized}

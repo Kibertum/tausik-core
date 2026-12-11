@@ -65,8 +65,13 @@ def verify_lines(svc: Any, report: dict[str, Any], task_slug: str | None, scope:
     lines += _scope_notes(report, task_slug)
     lines += _recorded_lines(report, task_slug)
     if task_slug:
-        lines += receipt_lines(svc, report.get("run_id"))
-        lines += handle_lines(report, task_slug)
+        if report.get("receipt_status") == "local":
+            lines.append(f"Verification: local run #{report.get('run_id')}; no signature required.")
+            if report.get("passed") and report.get("trigger") == "verify":
+                lines.append(f"Next: `{_CLI} task done {task_slug} --ac-verified`.")
+        else:
+            lines += receipt_lines(svc, report.get("run_id"))
+            lines += handle_lines(report, task_slug)
     return lines
 
 
@@ -230,6 +235,8 @@ def receipt_lines(svc: Any, run_id: int | None) -> list[str]:
         return ["Receipt: not emitted — the run was not recorded (see .tausik/tausik.log)."]
     stored = load_receipt(svc.be._conn, run_id=run_id)
     if stored is not None:
+        if stored["envelope"].get("format") == "tausik-local/v1":
+            return [f"Verification: local run #{run_id}; no signature required."]
         signature = stored["envelope"].get("signature") or {}
         return [f"Receipt: signed (run #{run_id}, key {signature.get('key_fingerprint', '?')})."]
     if _project_has_key(svc):

@@ -132,6 +132,9 @@ def run(candidate: Path, trusted: Path, output: Path) -> None:
         }
     )
     with tempfile.TemporaryDirectory(prefix="tausik-windows-qualification-") as temporary:
+        policy = Path(temporary) / "qualification-strict.json"
+        policy.write_text('{"workflow_profile":"strict"}\n', encoding="utf-8")
+        environment["TAUSIK_USER_CONFIG"] = str(policy)
         report = Path(temporary) / "qualification-windows.xml"
         result = subprocess.run(
             _pytest_command(harness, report),

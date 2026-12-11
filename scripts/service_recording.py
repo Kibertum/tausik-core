@@ -83,6 +83,10 @@ def start_advisories(svc: Any, slug: str, task: dict[str, Any]) -> list[str]:
     the necessity question is quiet on simple tasks by measurement, and the plan
     advisory is quiet whenever the task being started IS the plan's next one.
     """
+    from workflow_policy import is_strict
+
+    if not is_strict(svc.tausik_dir()):
+        return []
     from code_necessity import code_necessity_prompt
     from plan_adherence import plan_advisory
 

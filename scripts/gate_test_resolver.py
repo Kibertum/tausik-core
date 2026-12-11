@@ -1,18 +1,46 @@
-"""Map source files → existing test files via basename heuristic.
-
-Extracted from gate_runner.py to keep that module under the filesize budget.
-Used by the pytest gate's `{test_files_for_files}` substitution to scope
-runs to relevant tests instead of the full suite.
-"""
+"""Resolve source/test dependencies for honest scoped pytest selection."""
 
 from __future__ import annotations
 
 import ast
 import json
 import os
+from contextvars import ContextVar
+from functools import wraps
 
 from gate_test_observed_edges import observed_tests_for as _observed_tests_for
 from tausik_utils import tausik_config_path
+
+_SELECTION_CACHE: ContextVar[dict | None] = ContextVar("test_selection_cache", default=None)
+
+
+def selection_snapshot(function):
+    """Share discovery only within one selection; the next call reads fresh bytes."""
+
+    @wraps(function)
+    def wrapped(*args, **kwargs):
+        token = _SELECTION_CACHE.set({})
+        try:
+            return function(*args, **kwargs)
+        finally:
+            _SELECTION_CACHE.reset(token)
+
+    return wrapped
+
+
+def _selection_cached(function):
+    @wraps(function)
+    def wrapped(*args, **kwargs):
+        cache = _SELECTION_CACHE.get()
+        if cache is None:
+            return function(*args, **kwargs)
+        key = (function.__name__, args, tuple(sorted(kwargs.items())))
+        if key not in cache:
+            cache[key] = function(*args, **kwargs)
+        return cache[key]
+
+    return wrapped
+
 
 # Module-level constant a cross-cutting test declares to name the source trees it
 # guards, e.g. CROSSCUTTING_SCOPE = ["scripts/hooks/", "bootstrap/"]. The resolver
@@ -21,6 +49,7 @@ from tausik_utils import tausik_config_path
 _CROSSCUTTING_CONST = "CROSSCUTTING_SCOPE"
 
 
+@_selection_cached
 def read_crosscutting_scope(test_path: str) -> list[str] | None:
     """Path prefixes a test declares it guards, or None if it declares nothing.
 
@@ -50,19 +79,10 @@ def read_crosscutting_scope(test_path: str) -> list[str] | None:
 
 
 def test_roots(base: str) -> list[str]:
-    """Каталоги, в которых лежат тесты. Обнаруживаются, а не предполагаются.
+    """Configured roots (including explicit []), otherwise tests/ or shallow discovery.
 
-    Прежде путь `<base>/tests` был захардкожен в трёх местах, и в проекте с
-    раскладкой `backend/tests/` индекс тестов выходил пустым. Дальше по цепочке
-    `run_command_gate` попадал в ветку «нет замапленных тестов» и возвращал
-    SKIP — неотличимый от честного «изменение действительно не мапится ни на
-    один тест». Блокирующий гейт был включён, резолвился, показывался в
-    `gates status` и не проверял НИЧЕГО.
-
-    Настраивается ключом `testing.roots` в `.tausik/config.json`; при его
-    отсутствии остаётся прежнее поведение — `<base>/tests`, если он есть.
-    Пустой список означает «корней нет», и это ОТДЕЛЬНЫЙ исход, а не пустое
-    отображение: см. `NoTestRootsError` и `assert_test_roots`.
+    No roots differs from an empty source mapping: callers must report that
+    no test lane was available rather than silently presenting a green.
     """
     configured = _configured_roots(base)
     # Key present (including `[]`) wins over discovery — #1090 / TB-005.
@@ -119,32 +139,13 @@ def _discovery_skip() -> frozenset[str]:
     return _DISCOVERY_SKIP_BASE | all_profile_dirs()
 
 
-#: Насколько глубоко искать. Глубина считается В СЕГМЕНТАХ ПУТИ до самого
-#: `tests`: 2 — это `backend/tests`, 3 — `services/api/tests`. Обе раскладки
-#: типовые для монорепозитория, и обе названы обещанием ниже по коду, поэтому
-#: предел ровно 3.
-#:
-#: Прежнее значение 2 обещало `services/api/tests` докстрингом, а доставало
-#: только до `backend/tests`: тот же дефект по форме, что и захардкоженный
-#: `<root>/tests`, который эта функция и заводилась чинить, — только уровнем
-#: ниже. `test_roots()` на дереве с `services/api/tests` возвращал пустой
-#: список, гейт цитирования читал честную ссылку как выдуманную, а командный
-#: гейт вырождался в SKIP.
-#:
-#: Глубже трёх не идём: обход всего дерева стоит дорого, а риск подцепить чужой
-#: `tests/` растёт быстрее пользы. Кому нужно глубже — задаёт `testing.roots`.
+# Discovery depth counts path segments: backend/tests=2, services/api/tests=3.
+# Deeper layouts must configure testing.roots to avoid costly vendor traversal.
 _DISCOVERY_DEPTH = 3
 
 
 def _discover_roots(base: str) -> list[str]:
-    """Найти каталоги `tests` неглубоко под корнем проекта.
-
-    Настройка `testing.roots` — правильный способ, но она требует ЗНАТЬ, что её
-    надо задать. Пользователь с раскладкой `backend/tests` этого не знает: у него
-    просто молча ничего не проверяется, и SKIP выглядит как честный. Поэтому
-    обнаружение делает очевидный случай работающим без конфига, оставаясь
-    ограниченным по глубине и по списку пропускаемых каталогов.
-    """
+    """Find the nearest test roots without descending into excluded/vendor trees."""
     found: list[str] = []
     skip = _discovery_skip()
     for depth in range(1, _DISCOVERY_DEPTH + 1):
@@ -217,6 +218,7 @@ def assert_test_roots(base: str) -> list[str]:
     return roots
 
 
+@_selection_cached
 def _crosscutting_index(base: str) -> dict[str, list[str]]:
     """{test_relpath: [prefixes]} for every declaring test under tests/.
 
@@ -247,6 +249,7 @@ def _crosscutting_index(base: str) -> dict[str, list[str]]:
     return index
 
 
+@_selection_cached
 def top_level_imports(text: str) -> set[str]:
     """Top-level imported modules, or an empty set when parsing fails."""
     try:
@@ -393,6 +396,7 @@ def deferred_global_crosscutting_for_relevant(
     }
 
 
+@_selection_cached
 def build_tests_index(base: str) -> dict[str, list[str]]:
     """Bucket every `tests/**/test_*.py` under `base` by basename.
 

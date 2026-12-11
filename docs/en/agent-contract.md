@@ -4,6 +4,8 @@
 
 <!-- doc-map: reader=agent; zone=core-surface -->
 
+Default light/standard uses the [short verified workflow](workflow.md#default-workflow). The detailed enforcement and L2/L3 ceremonies below apply to explicit strict. Local verification needs no key or manual handle transfer.
+
 This document continues `CLAUDE.md`. CLAUDE.md is loaded into the agent's context **on
 every turn**, so it holds only enforceable rules and a quick reference. Everything needed
 less often was moved here: the estimation table, the SENAR compliance matrix, the QG-2

@@ -4,6 +4,8 @@
 
 <!-- doc-map: reader=agent; zone=core-surface -->
 
+Для light/standard действует [короткий проверяемый процесс](workflow.md). Подробные ограничения и церемонии L2/L3 ниже относятся к явно выбранному strict. Локальная проверка не требует ключа и ручной передачи handle.
+
 Этот документ — продолжение `CLAUDE.md`. CLAUDE.md грузится в контекст агента
 **на каждом ходе**, поэтому он держит только enforceable rules и quick reference.
 Сюда вынесено всё, что нужно реже: estimation table, SENAR Compliance matrix,

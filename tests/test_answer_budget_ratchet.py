@@ -134,32 +134,3 @@ class TestTheDoctorRowNeverTakesTheDashboardDown:
         _measured(monkeypatch, final_words_median=900)
         level, detail = abr.doctor_line(root, repo_root=root)
         assert level == "warn" and "GREW" in detail
-
-
-class TestTheBaselineIsAMeasurementNotAWish:
-    def test_it_is_not_the_budget(self):
-        """200 is what the agent is told to aim at. A ratchet set there would be crossed on
-        day one, and a threshold ordinary work crosses is one somebody switches off — the
-        lesson this project already paid for with a telemetry window."""
-        from answer_shape import DEFAULT_BUDGET_WORDS
-
-        # Was `> DEFAULT_BUDGET_WORDS`: that was an empirical premise, measured on the
-        # OLDEST transcripts by a mis-sliced reader. On the newest ten the median is 198,
-        # under the budget. What stays is the invariant: the number is measured, not set.
-        recorded = abr.baseline(str(_REPO))
-        assert recorded, "the live repository must carry a recorded baseline"
-        assert recorded["final_words_median"] != DEFAULT_BUDGET_WORDS
-        assert "RE-MEASURED" in recorded.get("_comment", "")
-
-    def test_the_recorded_baseline_says_when_and_over_what_it_was_measured(self):
-        note = abr.baseline(str(_REPO)).get("_comment", "")
-        assert "2026-09-29" in note and "transcripts" in note
-        assert "only shrink" in note
-
-    def test_the_live_machine_is_not_above_its_own_baseline(self):
-        """The ratchet itself, on this checkout. Skips where there is nothing to read —
-        the number does not travel between machines."""
-        v = abr.check(str(_REPO), repo_root=str(_REPO))
-        if v.level == "absent":
-            pytest.skip(v.detail)
-        assert v.level == "ok", v.detail

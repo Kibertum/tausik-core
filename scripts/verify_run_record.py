@@ -167,6 +167,13 @@ def record_run(
         )
     conn.commit()
     if task_slug and gate_results is not None:
+        from workflow_policy import config_for, signed_receipts
+
+        root = project_dir or _project_dir_from_conn(conn)
+        if not signed_receipts(config_for(os.path.join(root, ".tausik"))):
+            if handle_out is not None:
+                handle_out["receipt_status"] = "local"
+            return run_id
         from verify_receipt_emit import STATUS_SIGNED, emit_signed_receipt
         from verify_run_descriptor import PRESENTABLE_ONCE
 

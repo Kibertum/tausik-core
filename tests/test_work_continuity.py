@@ -29,6 +29,7 @@ def _arm_unattended_budget_guard(monkeypatch):
 def _strict_project(tmp_path, *, budget=10):
     project = tmp_path / "project"
     svc = ProjectService(SQLiteBackend(str(project / ".tausik" / "tausik.db")))
+    (project / ".tausik" / "config.json").write_text(json.dumps({"workflow_profile": "strict"}))
     svc.task_add(None, "work", "Work", complexity="complex", call_budget=budget)
     svc.task_update(
         "work",

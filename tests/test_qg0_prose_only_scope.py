@@ -21,6 +21,10 @@ sys.path.insert(
 from gate_qg0_check import check_qg0_start
 from tausik_utils import ServiceError
 
+
+pytestmark = pytest.mark.usefixtures("strict_workflow_config")
+
+
 _AC_WITHOUT_NEGATIVE = (
     "AC-1: the page shows the new logo. AC-2: the assets README names both files."
 )

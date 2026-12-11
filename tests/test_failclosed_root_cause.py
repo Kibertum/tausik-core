@@ -77,3 +77,7 @@ class TestRootCauseHardGate:
     def test_remediation_in_error(self, svc):
         with pytest.raises(ServiceError, match="task log"):
             _close(svc)
+
+
+# These tests exercise the explicitly selected strict workflow.
+pytestmark = pytest.mark.usefixtures("strict_workflow_config")

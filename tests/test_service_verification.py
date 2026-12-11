@@ -1362,7 +1362,10 @@ class TestPipelineEnvelopeTimeout:
         """A gate that sleeps past the envelope must raise GateEnvelopeTimeoutError."""
         monkeypatch.setattr(
             "project_config.load_config",
-            lambda: {"verify_pipeline_timeout_seconds": 1},
+            lambda *args, **kwargs: {
+                "workflow_profile": "strict",
+                "verify_pipeline_timeout_seconds": 1,
+            },
         )
 
         def slow_run_gates(_trigger, _files, **_kw):
@@ -1380,7 +1383,10 @@ class TestPipelineEnvelopeTimeout:
         """timeout=0 disables envelope; legacy unbounded run."""
         monkeypatch.setattr(
             "project_config.load_config",
-            lambda: {"verify_pipeline_timeout_seconds": 0},
+            lambda *args, **kwargs: {
+                "workflow_profile": "strict",
+                "verify_pipeline_timeout_seconds": 0,
+            },
         )
 
         called = {"count": 0}
@@ -1401,7 +1407,10 @@ class TestPipelineEnvelopeTimeout:
         """Error message must list all three remediation paths."""
         monkeypatch.setattr(
             "project_config.load_config",
-            lambda: {"verify_pipeline_timeout_seconds": 1},
+            lambda *args, **kwargs: {
+                "workflow_profile": "strict",
+                "verify_pipeline_timeout_seconds": 1,
+            },
         )
 
         def slow(_trigger, _files, **_kw):
@@ -1436,7 +1445,10 @@ class TestManualScopeRowIsNotACacheHit:
         with files → gates must actually run."""
         monkeypatch.setattr(
             "project_config.load_config",
-            lambda: {"verify_pipeline_timeout_seconds": 0},
+            lambda *args, **kwargs: {
+                "workflow_profile": "strict",
+                "verify_pipeline_timeout_seconds": 0,
+            },
         )
         # Record a manual-scope verify run (files=[] in command payload).
         sv.record_run(
@@ -1474,7 +1486,10 @@ class TestManualScopeRowIsNotACacheHit:
         """is_cache_allowed gates the whole branch — auth/payment paths still re-verify."""
         monkeypatch.setattr(
             "project_config.load_config",
-            lambda: {"verify_pipeline_timeout_seconds": 0},
+            lambda *args, **kwargs: {
+                "workflow_profile": "strict",
+                "verify_pipeline_timeout_seconds": 0,
+            },
         )
         sv.record_run(
             conn,
@@ -1506,7 +1521,10 @@ class TestManualScopeRowIsNotACacheHit:
         """
         monkeypatch.setattr(
             "project_config.load_config",
-            lambda: {"verify_pipeline_timeout_seconds": 0},
+            lambda *args, **kwargs: {
+                "workflow_profile": "strict",
+                "verify_pipeline_timeout_seconds": 0,
+            },
         )
         sv.record_run(
             conn,
@@ -1541,7 +1559,8 @@ class TestManualScopeRowIsNotACacheHit:
 
         monkeypatch.setattr(
             "project_config.load_config",
-            lambda: {
+            lambda *args, **kwargs: {
+                "workflow_profile": "strict",
                 "verify_pipeline_timeout_seconds": 0,
                 "verify_cache_ttl_seconds": 60,
             },

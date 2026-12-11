@@ -64,6 +64,12 @@ def inside(lane: str) -> int:
         ignore=shutil.ignore_patterns(".release-controller", "Dockerfile.release-qualification"),
     )
     Path("/work/home").mkdir()
+    if lane == "matrix":
+        # This immutable harness verifies the legacy strict upgrade contract.
+        # Default/light workflows have separate behavioral coverage in full.
+        policy = Path("/work/home/qualification-strict.json")
+        policy.write_text('{"workflow_profile":"strict"}\n', encoding="utf-8")
+        os.environ["TAUSIK_USER_CONFIG"] = str(policy)
     if lane == "full":
         config = work / ".tausik/config.json"
         config.parent.mkdir(exist_ok=True)

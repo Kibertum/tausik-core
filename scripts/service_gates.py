@@ -48,6 +48,9 @@ class GatesMixin:
     """QG-0 and QG-2 verification methods for task lifecycle."""
 
     be: SQLiteBackend
+    if TYPE_CHECKING:
+
+        def tausik_dir(self) -> str: ...
 
     def run_verify_for_task(
         self,
@@ -141,6 +144,7 @@ class GatesMixin:
             # GitLab #15: why an otherwise entitled run earned no handle
             # (no project key / signing failed), so the report says so.
             "no_handle_reason": details.get("no_handle_reason"),
+            "receipt_status": details.get("receipt_status"),
         }
 
     def _check_qg0_start(self, slug: str, task: dict[str, Any]) -> list[str]:
@@ -173,6 +177,10 @@ class GatesMixin:
 
     def _verify_plan_complete(self, slug: str, task: dict[str, Any]) -> None:
         """Plan-complete check — delegates to gate_ac_check.verify_plan_complete."""
+        from workflow_policy import is_strict
+
+        if not is_strict(self.tausik_dir()):
+            return
         verify_plan_complete(slug, task)
 
     def _determine_checklist_tier(

@@ -29,8 +29,10 @@ acts, done by hand only when the preceding check prints them.
 from __future__ import annotations
 
 import os
+import json
 import re
 import sys
+import subprocess
 from typing import Any
 
 import publication_scope as scope
@@ -201,10 +203,94 @@ def _tag_named_by(root: str, source: str) -> str | None:
 
 
 def _verify(root: str, args: Any) -> None:
+    if getattr(args, "tag", None) and not all(
+        re.fullmatch(r"[0-9a-f]{40}", ref) for ref in (args.source, args.snapshot)
+    ):
+        raise scope.PublicationError("publication status requires exact development/public SHAs")
     ok, why = snap.snapshot_candidate_is_public(root, args.snapshot, args.source)
     print(("OK  " if ok else "BAD ") + why)
     if not ok:
         sys.exit(1)
+    if getattr(args, "tag", None):
+        try:
+            print("Next: " + _publication_next(root, args))
+        except (OSError, ValueError, subprocess.TimeoutExpired) as exc:
+            raise scope.PublicationError(
+                "publication state unavailable; inspect the failed read"
+            ) from exc
+
+
+def _publication_next(root: str, args: Any) -> str:
+    """Observe existing refs/Release; never authorize or execute a publication."""
+    import ci_lane_status
+
+    tag = args.tag
+    if not _RELEASE_TAG.fullmatch(tag):
+        raise scope.PublicationError("tag must be vX.Y.Z")
+    source = scope._git(root, "rev-parse", f"{args.source}^{{commit}}").stdout.strip()
+    public = scope._git(root, "rev-parse", f"{args.snapshot}^{{commit}}").stdout.strip()
+    print(f"Candidate: development={source} public={public} tag={tag}")
+    local = scope._git(root, "rev-parse", "--verify", "--quiet", f"refs/tags/{tag}^{{commit}}")
+    if local.returncode:
+        return f"git tag -a {tag} {source} -m 'Release {tag}'"
+    if local.stdout.strip() != source:
+        raise scope.PublicationError("local tag names another development commit")
+    remotes = scope._git(root, "remote", "-v")
+    repo = ci_lane_status.named_github_slug(remotes.stdout, "github")
+    if not repo or not re.fullmatch(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+", repo):
+        raise scope.PublicationError("github push repository is missing or ambiguous")
+    remote = scope._git(
+        root,
+        "ls-remote",
+        f"https://github.com/{repo}.git",
+        "refs/heads/main",
+        f"refs/tags/{tag}",
+        f"refs/tags/{tag}^{{}}",
+    )
+    if remote.returncode:
+        raise scope.PublicationError("cannot read public refs; no publication step authorized")
+    refs = {line.split()[1]: line.split()[0] for line in remote.stdout.splitlines() if line.strip()}
+    tagged = refs.get(f"refs/tags/{tag}^{{}}", refs.get(f"refs/tags/{tag}"))
+    if tagged and tagged != public:
+        raise scope.PublicationError("public tag names another commit; never move it")
+    if not tagged:
+        if refs.get("refs/heads/main") != public:
+            if (
+                refs.get("refs/heads/main")
+                and scope._git(
+                    root, "merge-base", "--is-ancestor", refs["refs/heads/main"], public
+                ).returncode
+            ):
+                raise scope.PublicationError(
+                    "public main advanced or diverged; fetch it and rebuild the snapshot"
+                )
+            return f"git push github {public}:refs/heads/main"
+        return f"tausik publish ci-check --snapshot {public} --from {source} --tag {tag}"
+    rc, output, _ = ci_lane_status._run(
+        ["gh", "api", "--paginate", "--slurp", f"repos/{repo}/releases"], timeout=8
+    )
+    if rc:
+        raise scope.PublicationError("cannot read GitHub Releases; absence is not confirmed")
+    pages = json.loads(output)
+    if not isinstance(pages, list) or any(
+        not isinstance(page, list) or any(not isinstance(row, dict) for row in page)
+        for page in pages
+    ):
+        raise scope.PublicationError("GitHub Release response is malformed")
+    release = next((row for page in pages for row in page if row.get("tag_name") == tag), None)
+    if release is None:
+        return f"gh release create {tag} --repo {repo} --verify-tag --notes-file docs/release/body-{tag[1:]}.md"
+    if release.get("draft"):
+        raise scope.PublicationError("existing Release is a draft; inspect it")
+    with open(os.path.join(root, "tausik/published_tags.json"), encoding="utf-8") as handle:
+        recorded = json.load(handle).get("tags", {}).get(tag)
+    if recorded and recorded != public:
+        raise scope.PublicationError("published_tags disagrees with public tag")
+    return (
+        "none; tag, Release and published_tags already exist"
+        if recorded
+        else f"record {tag}={public} in tausik/published_tags.json"
+    )
 
 
 def _ci_check(root: str, args: Any) -> None:

@@ -48,7 +48,11 @@ def candidate_for(conn, slug: str) -> str | None:
             return str(row["candidate_id"])
         slug = row["defect_of"]
     from delivery_identity import overlapping_candidate
+    from verify_run_record import _project_dir_from_conn
+    from workflow_policy import is_strict
 
+    if not is_strict(os.path.join(_project_dir_from_conn(conn), ".tausik")):
+        return None
     return overlapping_candidate(conn, original)
 
 

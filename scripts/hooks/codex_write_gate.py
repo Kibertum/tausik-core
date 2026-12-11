@@ -98,6 +98,23 @@ def _run_gate(gate: Callable[[], int], event: dict) -> int:
         sys.stdin = previous
 
 
+def _foreign_cli_project(cwd: str, project: str, command: str) -> bool:
+    """The CLI resolves its database from cwd, not from its launcher path."""
+    from workflow_policy import is_strict
+
+    if is_strict(os.path.join(project, ".tausik")):
+        return False
+    if os.environ.get("TAUSIK_DIR") or "TAUSIK_DIR" in command.upper():
+        return False
+    base = Path(cwd).resolve()
+    for candidate in (base, *base.parents):
+        if candidate == Path.home().resolve():
+            return False  # The user's configuration tier is not a project.
+        if (candidate / ".tausik" / "tausik.db").is_file():
+            return candidate != Path(project).resolve()
+    return False
+
+
 def check_event(event: dict, project: str, *, trusted_host: str = "codex") -> int:
     if trusted_host not in {"codex", "cursor"}:
         raise ValueError(f"unsupported trusted host {trusted_host!r}")
@@ -196,6 +213,10 @@ def check_event(event: dict, project: str, *, trusted_host: str = "codex") -> in
         # Leading Set-Content with no literal target still fails closed.
         force_powershell = bool(pwsh_targets) or bool(_PWSH_WRITE.match(command))
         cli_requests, cli_seen = cli_authorization_requests(command)
+        if cli_requests and _foreign_cli_project(cwd, project, command):
+            # Keep checking all shell write targets, including a redirect into
+            # this project. Only foreign database task binding leaves our scope.
+            cli_requests = []
         if cli_requests:
             # Sole doctor may recover without a lease. A compound doctor;write
             # still has only cli_doctor in requests, so check write targets too.

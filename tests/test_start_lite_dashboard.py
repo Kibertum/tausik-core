@@ -17,7 +17,7 @@ import os
 import re
 
 REPO = os.path.join(os.path.dirname(__file__), "..")
-START_SKILL = os.path.join(REPO, "harness", "skills", "start", "SKILL.md")
+START_SKILL = os.path.join(REPO, "harness", "skills", "start", "strict.md")
 
 
 def test_start_skill_exists():

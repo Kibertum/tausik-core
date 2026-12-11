@@ -7,6 +7,7 @@ import json
 from typing import Any
 
 from tausik_utils import ServiceError, utcnow_iso
+from workflow_policy import config_for, resolve_profile
 
 DEFAULT_MAX_BYTES = 16_384
 MIN_MAX_BYTES = 512
@@ -183,6 +184,11 @@ def _assurance_projection(svc: Any, task: dict[str, Any]) -> dict[str, Any]:
 def _review_route(svc: Any, task: dict[str, Any], assurance: dict[str, Any]) -> dict[str, Any]:
     from review_routing import build_review_route
 
+    from workflow_policy import config_for, ordinary_review_route, review_required
+
+    if not review_required(config_for(svc.tausik_dir())):
+        return ordinary_review_route(assurance)
+
     measured_high = False
     try:
         from risk_l3_trigger import MIN_MEASURED_WEIGHT, measured_score, measured_weight
@@ -261,6 +267,7 @@ def build_task_context_package(
         ],
         "rollback_plan": task.get("rollback_plan"),
         "call_budget": task.get("call_budget"),
+        "workflow_profile": resolve_profile(config_for(svc.tausik_dir())),
         "decisions": decisions,
         "unresolved_risks": {
             "status": task.get("status"),
@@ -307,6 +314,19 @@ def build_task_context_package(
 
         package["evidence"] = evidence_projection(svc, slug, review_route)
     _set_exact_size(package)
+    if required["workflow_profile"] != "strict":
+        omitted = 0
+        while package["bytes"] > max_bytes and memory:
+            memory.pop()
+            memory_revisions.pop()
+            omitted += 1
+            package["memory_omitted_count"] = omitted
+            package["decomposition"]["memory_bytes"] = _json_bytes(memory)
+            package["decomposition"]["selected_memory_count"] = len(memory)
+            package["fingerprint"] = _hash(
+                {"required": required, "task_revision": task_revision, "relevant_memory": memory}
+            )
+            _set_exact_size(package)
     if package["bytes"] > max_bytes:
         package["overflow"] = True
         package["overflow_reason"] = "canonical_package_exceeds_budget"
@@ -320,6 +340,8 @@ def build_task_context_package(
 
 
 def require_package_fits(package: dict[str, Any]) -> None:
+    if (package.get("required") or {}).get("workflow_profile") in {"light", "standard"}:
+        return
     if package.get("overflow"):
         d = package.get("decomposition") or {}
         raise TaskPackageError(
@@ -338,6 +360,10 @@ def validate_package_contract(package: dict[str, Any]) -> None:
         if not str(required.get(field) or "").strip():
             missing.append(field)
     complexity = required.get("complexity")
+    if required.get("workflow_profile") in {"light", "standard"}:
+        if missing:
+            raise TaskPackageError("PACKAGE_INVALID", "missing fields: " + ", ".join(missing))
+        return
     if (
         complexity in {"medium", "complex"}
         and not str(required.get("scope") or "").strip()

@@ -4,6 +4,10 @@
 
 <!-- doc-map: reader=user; zone=configuration -->
 
+## Workflow profile
+
+Set `workflow_profile` to `light`, `standard` (default), or `strict`. Optional `audit.signed_receipts` enables signatures independently. See [workflow](workflow.md#profiles-and-migration) for compatibility and completion guarantees.
+
 All knobs live in `.tausik/config.json` at project root. Anything not set falls back to the documented default. To override, add the key under the top-level object (NOT under `bootstrap` — that section is bootstrap-managed).
 
 See also: [environment.md](environment.md) — env vars, [permissions.md](permissions.md) — permission modes.

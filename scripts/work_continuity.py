@@ -115,7 +115,9 @@ def complete_plan_step(svc: Any, slug: str, step_num: int, evidence_ref: str | N
         raise ServiceError(f"Task '{slug}' has no plan")
     if step_num < 1 or step_num > len(steps):
         raise ServiceError(f"Step {step_num} out of range (1-{len(steps)})")
-    if not _strict(task):
+    from workflow_policy import is_strict
+
+    if not _strict(task) or not is_strict(svc.tausik_dir()):
         steps[step_num - 1]["done"] = True
         svc.be.task_update(slug, plan=json.dumps(steps))
         svc._project_task(slug)

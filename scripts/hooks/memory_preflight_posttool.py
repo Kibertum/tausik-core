@@ -144,6 +144,19 @@ def main() -> int:
         args, _ = parser.parse_known_args()
         trusted_host = _canonical_trusted_host(args.trusted_host)
         project = args.project or os.environ.get("CLAUDE_PROJECT_DIR") or os.getcwd()
+        scripts_dir = os.path.dirname(os.path.abspath(__file__))
+        source_dir = os.path.dirname(scripts_dir)
+        deployed = os.path.join(scripts_dir, "scripts")
+        sys.path.insert(
+            0,
+            deployed
+            if os.path.isfile(os.path.join(deployed, "project_backend.py"))
+            else source_dir,
+        )
+        from workflow_policy import is_strict
+
+        if not is_strict(os.path.join(project, ".tausik")):
+            return 0
         event = json.load(sys.stdin)
         tool = event.get("tool_name")
         tool_input = event.get("tool_input")
@@ -156,15 +169,6 @@ def main() -> int:
                 file=sys.stderr,
             )
             return 0
-        scripts_dir = os.path.dirname(os.path.abspath(__file__))
-        source_dir = os.path.dirname(scripts_dir)
-        deployed = os.path.join(scripts_dir, "scripts")
-        sys.path.insert(
-            0,
-            deployed
-            if os.path.isfile(os.path.join(deployed, "project_backend.py"))
-            else source_dir,
-        )
         from codex_composite_mcp import COMPOSITE_TOOL_NAMES, parse_composite_calls
 
         if tool in COMPOSITE_TOOL_NAMES:

@@ -5,8 +5,17 @@ import os
 
 import pytest
 from unittest.mock import patch
-
 from verify_first_compat_predicate import should_apply_verify_first_autouse_compat_shim
+
+
+@pytest.fixture
+def strict_workflow_config(tmp_path_factory, monkeypatch):
+    """Explicit strict policy for tests of the legacy enforcement contract."""
+    import json
+
+    policy = tmp_path_factory.mktemp("strict_policy") / "strict-user-policy.json"
+    policy.write_text(json.dumps({"workflow_profile": "strict"}), encoding="utf-8")
+    monkeypatch.setenv("TAUSIK_USER_CONFIG", str(policy))
 
 
 @pytest.fixture(autouse=True)
@@ -117,7 +126,7 @@ def _verify_first_autouse_compat_shim(request, monkeypatch):
 
 
 @pytest.fixture(autouse=True)
-def _isolated_config_trust_tiers(tmp_path_factory, monkeypatch):
+def _isolated_config_trust_tiers(tmp_path_factory, monkeypatch, request):
     """Point the user/managed config tiers at throwaway paths for every test.
 
     `load_config` merges ~/.tausik/config.json on top of the project config, so
@@ -125,6 +134,15 @@ def _isolated_config_trust_tiers(tmp_path_factory, monkeypatch):
     results from CI — the suite would silently measure their machine.
     """
     tier_dir = tmp_path_factory.mktemp("config_tiers")
+    # Existing enforcement tests exercise the explicit legacy strict profile.
+    # Default/light/standard behavior is exercised without that policy by the
+    # workflow_standard suite, including subprocess and real service cycles.
+    if request.node.get_closest_marker("workflow_standard") is None:
+        import json
+
+        (tier_dir / "user.json").write_text(
+            json.dumps({"workflow_profile": "strict"}), encoding="utf-8"
+        )
     monkeypatch.setenv("TAUSIK_USER_CONFIG", str(tier_dir / "user.json"))
     monkeypatch.delenv("TAUSIK_MANAGED_CONFIG", raising=False)
     yield

@@ -160,6 +160,68 @@ def _run(root, ns) -> tuple[int, str]:
     return code, out.getvalue()
 
 
+@pytest.mark.parametrize(
+    "state", ["local", "ci", "release", "record", "done", "conflict", "api-failure", "advanced"]
+)
+def test_existing_verify_reports_only_the_missing_publication_step(
+    repo, tmp_path, monkeypatch, state
+):
+    root, parent = repo
+    source = _git(root, "rev-parse", "HEAD").stdout.strip()
+    public = snap.build_snapshot_commit(str(root), parent, "candidate")
+    remote = tmp_path / "public.git"
+    assert _git(tmp_path, "init", "--bare", str(remote)).returncode == 0
+    assert _git(root, "push", str(remote), public + ":refs/heads/main").returncode == 0
+    if state != "local":
+        assert _git(root, "tag", "-a", "v1.0.0", source, "-m", "release").returncode == 0
+    if state == "advanced":
+        later = snap.build_snapshot_commit(str(root), public, "later public tip")
+        assert _git(root, "push", str(remote), later + ":refs/heads/main").returncode == 0
+    if state not in ("local", "ci", "advanced"):
+        tagged = source if state == "conflict" else public
+        assert _git(root, "push", str(remote), tagged + ":refs/tags/v1.0.0").returncode == 0
+    (root / "tausik/published_tags.json").write_text(
+        json.dumps({"tags": {"v1.0.0": public} if state == "done" else {}}), encoding="utf-8"
+    )
+    actual_git = cli.scope._git
+
+    def remote_read(cwd, *argv):
+        if argv[0] == "ls-remote":
+            argv = (argv[0], str(remote), *argv[2:])
+        return actual_git(cwd, *argv)
+
+    def releases(argv, timeout):
+        assert state not in ("local", "ci", "conflict", "advanced")
+        if state == "api-failure":
+            return 1, "", "unavailable"
+        return 0, json.dumps([[] if state == "release" else [{"tag_name": "v1.0.0"}]]), ""
+
+    monkeypatch.setattr(cli.scope, "_git", remote_read)
+    monkeypatch.setattr(ci_lane_status, "_run", releases)
+    code, output = _run(
+        root, _ns(publish_cmd="verify", source=source, snapshot=public, tag="v1.0.0")
+    )
+    expected = {
+        "local": "Next: git tag",
+        "ci": "Next: tausik publish ci-check",
+        "release": "Next: gh release create",
+        "record": "Next: record",
+        "done": "Next: none",
+        "conflict": "public tag names another commit",
+        "api-failure": "cannot read GitHub Releases",
+        "advanced": "public main advanced or diverged",
+    }
+    assert code == (1 if state in ("conflict", "api-failure", "advanced") else 0)
+    assert expected[state] in output
+    assert ":refs/tags/" not in output  # Only ci-check can reveal a new tag push.
+    assert _git(root, "rev-parse", "HEAD").stdout.strip() == source
+    if state == "local":
+        code, output = _run(
+            root, _ns(publish_cmd="verify", source="HEAD", snapshot=public, tag="v1.0.0")
+        )
+        assert code == 1 and "requires exact development/public SHAs" in output
+
+
 class TestRefusalsAreCleanLines:
     def test_a_typo_in_from_is_a_refusal_not_a_traceback(self, repo):
         root, head = repo

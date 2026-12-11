@@ -95,7 +95,11 @@ def conn(tmp_path, monkeypatch):
     from backend_schema_gate_runs import GATE_RUNS_SQL
 
     monkeypatch.setattr(
-        "project_config.load_config", lambda: {"verify_pipeline_timeout_seconds": 0}
+        "project_config.load_config",
+        lambda *args, **kwargs: {
+            "workflow_profile": "strict",
+            "verify_pipeline_timeout_seconds": 0,
+        },
     )
     c = sqlite3.connect(str(tmp_path / "t.db"))
     c.row_factory = sqlite3.Row

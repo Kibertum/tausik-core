@@ -55,7 +55,10 @@ def no_envelope(monkeypatch):
     """Отключить envelope-таймаут: тесты гоняют подменённый run_gates."""
     monkeypatch.setattr(
         "project_config.load_config",
-        lambda: {"verify_pipeline_timeout_seconds": 0},
+        lambda *args, **kwargs: {
+            "workflow_profile": "strict",
+            "verify_pipeline_timeout_seconds": 0,
+        },
     )
 
 

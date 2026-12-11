@@ -1,6 +1,6 @@
 [project]
 name = "tausik"
-version = "1.17.0"
+version = "1.18.0"
 description = "Cross-IDE AI agent framework with task lifecycle, quality gates, and project memory"
 readme = "README.md"
 license = "Apache-2.0"
@@ -104,6 +104,7 @@ addopts = "-m 'not slow' -n auto"
 faulthandler_timeout = 300
 faulthandler_exit_on_timeout = true
 markers = [
+    "workflow_standard: test the actual default/light/standard policy without the legacy strict fixture",
     "qg0_substance: opt the test in to QG-0 substance thresholds (default conftest shim sets them to 0 for legacy fixtures)",
     "verify_first: opt the test in to v1.4 Verify-First Contract enforcement (default conftest fixture sets auto_verify=True for backward compat)",
     "slow: subprocess/integration/e2e/stress tests; skipped by default in interactive verify, run via `pytest -m ''` or TAUSIK_VERIFY_FULL=1 (there is no `verify --full` flag)",

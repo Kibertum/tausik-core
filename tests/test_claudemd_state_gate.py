@@ -484,3 +484,7 @@ class TestItIsWiredIntoTheRegistry:
         # nothing is a gate that CANNOT-RUN and therefore certifies nothing.
         mod = __import__(module)
         assert callable(getattr(mod, func))
+
+
+# These tests exercise the explicitly selected strict workflow.
+pytestmark = pytest.mark.usefixtures("strict_workflow_config")

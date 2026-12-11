@@ -96,6 +96,18 @@ def build_status_view(
 
     if profile_of_dir(td) == "memory-only":
         return memory_only_status_view(data)
+    from workflow_policy import resolve_profile
+
+    profile = resolve_profile(cfg)
+    if profile != "strict" and not verbose and include_rich:
+        return {
+            "data": data,
+            "verbose": False,
+            "minimal": True,
+            "profile": profile,
+            "session_metrics": None,
+            "max_min": cfg.get("session_max_minutes", 180),
+        }
     max_min = cfg.get("session_max_minutes", DEFAULT_SESSION_MAX_MINUTES)
     cap = cfg.get("session_capacity_calls", DEFAULT_SESSION_CAPACITY_CALLS)
 
@@ -317,6 +329,8 @@ def _session_line(view: dict[str, Any]) -> str:
     session = data.get("session")
     if not session:
         return "Session: none active"
+    if view.get("minimal"):
+        return f"Session: #{session['id']}"
     m = view["session_metrics"] or {"active_min": 0, "wall_min": 0}
     max_min = view["max_min"]
     if view.get("verbose"):
@@ -360,6 +374,8 @@ def _open_question_lines(view: dict[str, Any]) -> list[str]:
 def status_primary_lines(view: dict[str, Any]) -> list[str]:
     """The ordered signal lines shared by both channels (no warnings)."""
     data = view["data"]
+    if view.get("minimal"):
+        return [_tasks_line(data), _session_line(view), f"Workflow: {view['profile']}"]
     lines = _open_question_lines(view)
     lines.append(_tasks_line(data))
     if view["risk_line"]:
@@ -389,6 +405,8 @@ def status_primary_lines(view: dict[str, Any]) -> list[str]:
 
 def status_warning_lines(view: dict[str, Any]) -> list[str]:
     """The ordered warning lines shared by both channels."""
+    if view.get("minimal"):
+        return []
     warnings: list[str] = []
     if view["duration_warning"]:
         warnings.append(view["duration_warning"])

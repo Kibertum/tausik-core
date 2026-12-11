@@ -16,21 +16,21 @@ def _read(*parts: str) -> str:
 
 class TestPlanSkill:
     def test_mentions_tier_or_call_budget(self):
-        text = _read("harness", "skills", "plan", "SKILL.md").lower()
+        text = _read("harness", "skills", "plan", "strict.md").lower()
         assert "tier" in text
         assert "call_budget" in text or "call-budget" in text
 
     def test_mentions_tool_calls_not_hours(self):
-        text = _read("harness", "skills", "plan", "SKILL.md").lower()
+        text = _read("harness", "skills", "plan", "strict.md").lower()
         assert "tool call" in text or "tool-call" in text
 
     def test_lists_all_five_tiers(self):
-        text = _read("harness", "skills", "plan", "SKILL.md").lower()
+        text = _read("harness", "skills", "plan", "strict.md").lower()
         for label in ("trivial", "light", "moderate", "substantial", "deep"):
             assert label in text, f"missing tier label: {label}"
 
     def test_creates_the_complete_contract_in_one_lease_safe_call(self):
-        text = _read("harness", "skills", "plan", "SKILL.md")
+        text = _read("harness", "skills", "plan", "strict.md")
         for field in (
             "tausik_task_add",
             "acceptance_criteria",
@@ -57,21 +57,12 @@ class TestPlanSkill:
     def test_plan_skill_never_prescribes_pre_start_task_log(self):
         text = _read("harness", "skills", "plan", "SKILL.md")
         assert "tausik_task_log" not in text
-        assert "rationale" in text
+        assert "tausik_task_quick" in text
 
     def test_deployed_plan_skill_keeps_the_atomic_contract(self):
         text = _read(".claude", "skills", "plan", "SKILL.md")
-        for field in (
-            "tausik_task_add",
-            "acceptance_criteria",
-            "scope_paths",
-            "rollback_plan",
-            "call_budget",
-            "plan_steps",
-            "rationale",
-            "depends_on",
-        ):
-            assert field in text
+        assert "tausik_task_quick" in text
+        assert "strict.md" in text
         assert "task_quick` + `task_update" not in text
         assert "tausik_task_log" not in text
 

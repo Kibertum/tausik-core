@@ -97,7 +97,10 @@ def test_a_prose_claim_holds_on_every_page(page, claim, scan, complaint):
     """MEASURED when this was written: 13 pages mentioned the departed transport, and every
     mention was ALREADY historical or an example — the premise that they needed cleaning was
     wrong. The value is keeping it that way instead of re-auditing 13 pages each release."""
-    if page.name.startswith("whats-new"):
+    from tausik_version import __version__
+
+    current_notes = f"whats-new-{'.'.join(__version__.split('.')[:2])}.md"
+    if page.name.startswith("whats-new") and page.name != current_notes:
         pytest.skip("release notes are history by definition")
     hits = scan(page.read_text(encoding="utf-8"))
     assert not hits, f"{page.parent.name}/{page.name} {complaint}:\n  " + "\n  ".join(hits)

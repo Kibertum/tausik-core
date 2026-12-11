@@ -32,6 +32,11 @@ def enforce_assurance_review(
     from stack_registry import registry_for_project
     from task_context_package import _assurance_projection, _review_route
 
+    from workflow_policy import config_for, review_required
+
+    if not review_required(config_for(service.tausik_dir())):
+        return False
+
     stack = task.get("stack")
     stack_assurance = (
         registry_for_project(service.tausik_dir()).assurance_for(str(stack))

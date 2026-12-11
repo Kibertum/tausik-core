@@ -397,6 +397,10 @@ def require_execution_lease(
         _enter_maintenance(svc, "mixed execution-lease capability", instant)
         raise ExecutionLeaseError("CAPABILITY_MISMATCH", "lease capability is incompatible")
     policy = "rebind" if allow_package_rebind else package_policy
+    from workflow_policy import is_strict
+
+    if policy == "strict" and not is_strict(svc.tausik_dir()):
+        policy = "advisory"
     if policy != "rebind":
         try:
             require_current_task_package(svc, lease)
@@ -422,7 +426,11 @@ def authorize_mcp_mutation(
         raise ExecutionLeaseError(
             "AUTHORIZATION_FORGED", "model-supplied MCP authorization is forbidden"
         )
-    require_task_argument_binding(lease, route, arguments)
+    from execution_lease_package import allows_planning_metadata
+
+    require_task_argument_binding(
+        lease, route, arguments, planning_metadata=allows_planning_metadata(svc, route, arguments)
+    )
     from work_continuity import enforce_continuity_boundary
 
     enforce_continuity_boundary(svc, lease, route, arguments)
@@ -496,5 +504,12 @@ def consume_mcp_authorization(
         allow_package_rebind=route_allows_package_bypass(route, lease),
         package_policy=package_freshness_policy(route, lease),
     )
-    require_task_argument_binding(validated, route, arguments)
+    from execution_lease_package import allows_planning_metadata
+
+    require_task_argument_binding(
+        validated,
+        route,
+        arguments,
+        planning_metadata=allows_planning_metadata(svc, route, arguments),
+    )
     return cast(dict[str, Any], validated)

@@ -20,6 +20,9 @@ from gate_qg0_check import check_qg0_start
 from tausik_utils import ServiceError
 
 
+pytestmark = pytest.mark.usefixtures("strict_workflow_config")
+
+
 def _task(complexity="medium", scope=None, scope_paths=None):
     return {
         "slug": "t1",

@@ -118,3 +118,7 @@ def test_stale_packet_retirement_preserves_attempts_and_allows_remaining_generat
     assert state["remaining"]["review"] == 1
     assert [op["state"] for op in state["operations"]] == ["failed", "running"]
     assert "review_packet_invalidated" in state["operations"][0]["result_json"]
+
+
+# These tests exercise the explicitly selected strict workflow.
+pytestmark = pytest.mark.usefixtures("strict_workflow_config")

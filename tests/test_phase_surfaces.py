@@ -70,7 +70,7 @@ class TestBannerNegative:
 
 class TestSkillSources:
     def test_plan_skill_has_planning_hint(self):
-        text = _read("harness", "skills", "plan", "SKILL.md")
+        text = _read("harness", "skills", "plan", "strict.md")
         assert "phase=planning" in text
         assert "Fable 5" in text
         assert "Opus 4.8" in text
@@ -90,9 +90,9 @@ class TestDeployedSkillParity:
     populated (e.g. a fresh checkout before bootstrap)."""
 
     def test_deployed_plan_skill_carries_hint(self):
-        if not _exists(".claude", "skills", "plan", "SKILL.md"):
+        if not _exists(".claude", "skills", "plan", "strict.md"):
             pytest.skip(".claude/skills not deployed (run bootstrap)")
-        text = _read(".claude", "skills", "plan", "SKILL.md")
+        text = _read(".claude", "skills", "plan", "strict.md")
         assert "phase=planning" in text
         assert "Fable 5" in text
 

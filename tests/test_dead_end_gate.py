@@ -104,3 +104,7 @@ def test_task_done_refuses_the_silent_close_and_accepts_the_stated_one(svc):
         svc.task_done("t", ac_verified=True, no_knowledge=True)
     svc.task_log("t", "NO-DEAD-END: the red run was a typo in the test name")
     assert "completed" in svc.task_done("t", ac_verified=True, no_knowledge=True)
+
+
+# These tests exercise the explicitly selected strict workflow.
+pytestmark = pytest.mark.usefixtures("strict_workflow_config")

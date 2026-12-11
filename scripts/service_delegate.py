@@ -61,6 +61,10 @@ def start_recognition_message(be: Any, slug: str, complexity: str | None) -> str
             return worker_mode_notice(slug, deleg)
     try:
         from project_config import is_task_start_model_banner_enabled
+        from workflow_policy import is_strict
+
+        if not is_strict(_backend_tausik_dir(be)):
+            return None
 
         if is_task_start_model_banner_enabled():
             from agent_model_source import resolve

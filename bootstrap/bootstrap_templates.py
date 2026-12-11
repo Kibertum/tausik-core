@@ -374,6 +374,7 @@ def build_full_body(
     output_mode: str = "off",
     project_dir: str | None = None,
     governance_profile: str = "full",
+    workflow_config: dict | None = None,
 ) -> str:
     """Compose the shared body used by all IDE-specific generators.
 
@@ -398,6 +399,18 @@ def build_full_body(
         )
     if governance_profile != "full":
         raise ValueError(f"unknown governance profile: {governance_profile!r}")
+
+    if project_dir is not None or workflow_config is not None:
+        from workflow_policy import config_for, resolve_profile
+        from bootstrap_governance import standard_body
+
+        effective = (
+            workflow_config
+            if workflow_config is not None
+            else config_for(os.path.join(project_dir, ".tausik"))
+        )
+        if resolve_profile(effective) != "strict":
+            return standard_body(build_header(project_name, stacks, agent_name), RESPONSE_LANGUAGE)
 
     tier = (context_tier or "minimal").strip().lower()
     if tier not in ("minimal", "standard", "full"):

@@ -9,6 +9,37 @@ from tausik_utils import ServiceError
 from test_delivery_budget import delivery as delivery
 
 
+def test_retained_independent_contract_does_not_recharge_its_historical_ancestor(delivery):
+    import json
+    from delivery_verify import operation_targets, pooled_verification_members
+
+    svc, root = delivery
+    old = create(svc, "work", review_limit=1, verify_limit=1)
+    svc.task_add(None, "new", "Already recorded independent goal", goal="New work", call_budget=10)
+    svc.task_update(
+        "new",
+        scope="other.py",
+        acceptance_criteria="AC-1: new behavior",
+        relevant_files=json.dumps(["other.py"]),
+    )
+    (root / "other.py").write_text("VALUE=1\n")
+    new = create(svc, "new", review_limit=1, verify_limit=1)
+    retained = {
+        **new["contract"],
+        "independent_work": {"previous_candidate_ids": [old["candidate_id"]]},
+    }
+    with svc.be.transaction():
+        svc.be._conn.execute(
+            "UPDATE delivery_packages SET contract_json=? WHERE candidate_id=?",
+            (json.dumps(retained), new["candidate_id"]),
+        )
+    svc.task_update("new", relevant_files=json.dumps(["src.py"]))
+    assert operation_targets(svc.be._conn, "new", ["src.py"]) == ["new"]
+    with pooled_verification_members(["work", "new"]):
+        assert set(operation_targets(svc.be._conn, "new", ["src.py"])) == {"work", "new"}
+    assert projection(svc.be._conn, "work")["used"] == old["used"]
+
+
 def test_service_verify_refuses_duplicate_running_operation(delivery):
     svc, _ = delivery
     create(svc, "work", review_limit=2, verify_limit=2)

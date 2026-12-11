@@ -499,24 +499,34 @@ TOOLS = [
                 "status": {
                     "type": "string",
                     "enum": ["planning", "active", "blocked", "review", "done"],
-                    "description": "New status (prefer task_start/task_done/task_block for lifecycle transitions)",
+                    "description": "Prefer lifecycle tools for status changes.",
                 },
                 "goal": {"type": "string", "description": "What this task achieves"},
                 "acceptance_criteria": {
                     "type": "string",
-                    "description": "How to verify the task is done (REQUIRED for QG-0)",
+                    "description": "Observable completion criteria.",
                 },
                 "scope": {
                     "type": "string",
-                    "description": "What files/modules to change (SENAR Rule 2)",
+                    "description": "Change boundaries.",
                 },
                 "scope_exclude": {
                     "type": "string",
-                    "description": "What files/modules NOT to touch (SENAR Rule 2)",
+                    "description": "Explicit exclusions.",
+                },
+                "add_scope_paths": {
+                    "type": "array",
+                    "items": {"type": "string"},
+                    "minItems": 1,
+                    "description": "Add paths; explain in scope_reason.",
+                },
+                "scope_reason": {
+                    "type": "string",
+                    "description": "Why the related files are needed",
                 },
                 "rollback_plan": {
                     "type": "string",
-                    "description": "How to undo this change (SENAR Rule 6): git revert / migration down / feature flag off. REQUIRED by QG-0 for medium/complex.",
+                    "description": "Rollback; required in strict for medium/complex.",
                 },
                 "notes": {
                     "type": "string",
@@ -525,7 +535,7 @@ TOOLS = [
                 "complexity": {
                     "type": "string",
                     "enum": ["simple", "medium", "complex"],
-                    "description": "Task complexity: simple=1sp, medium=3sp, complex=8sp",
+                    "description": "Optional planning complexity.",
                 },
                 "stack": {
                     "type": "string",
@@ -551,12 +561,12 @@ TOOLS = [
                 "call_budget": {
                     "type": "integer",
                     "minimum": 0,
-                    "description": "Planned tool-call budget. Auto-derives tier on update.",
+                    "description": "Optional planning budget.",
                 },
                 "tier": {
                     "type": "string",
                     "enum": ["trivial", "light", "moderate", "substantial", "deep"],
-                    "description": "Planning tier (overridden by call_budget if both passed).",
+                    "description": "Optional planning tier.",
                 },
             },
             "required": ["slug"],

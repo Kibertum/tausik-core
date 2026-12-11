@@ -14,6 +14,10 @@ def _root_cause_hard_enabled() -> bool:
     see docs/ru/research/failclosed-gates-audit.md)."""
     try:
         from project_config import load_config
+        from workflow_policy import resolve_profile
+
+        if resolve_profile(load_config()) != "strict":
+            return False
 
         td = load_config().get("task_done", {})
         if isinstance(td, dict):
@@ -28,6 +32,10 @@ def _checklist_hard_enabled() -> bool:
     for substantial/deep planning tiers — v15s-rule5-checklist-hardgate)."""
     try:
         from project_config import load_config
+        from workflow_policy import resolve_profile
+
+        if resolve_profile(load_config()) != "strict":
+            return False
 
         td = load_config().get("task_done", {})
         if isinstance(td, dict):

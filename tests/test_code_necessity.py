@@ -118,3 +118,7 @@ class TestItReachesTheRealTaskStart:
     def test_a_simple_task_start_does_not(self, svc):
         """The obvious case stays cheap, which is the whole of AC4."""
         assert "Нужен ли код" not in self._started(svc, "smaller", "simple")
+
+
+# These tests exercise the explicitly selected strict workflow.
+pytestmark = pytest.mark.usefixtures("strict_workflow_config")

@@ -30,6 +30,7 @@ def cohort_svc(tmp_path, monkeypatch):
     monkeypatch.setattr("review_cohort._head", lambda _root: "fixture-head")
     # Enforced Codex-like host: tools look read-only, but probes show reads blocked.
     cfg = {
+        "workflow_profile": "strict",
         "review": {
             "l3_host": {
                 "tools": ["Read", "Grep", "Bash"],
@@ -38,7 +39,7 @@ def cohort_svc(tmp_path, monkeypatch):
                     **{name: False for name in READONLY_WRITE_PROBES},
                 },
             }
-        }
+        },
     }
     monkeypatch.setattr("project_config.load_config", lambda *a, **k: cfg)
     svc = ProjectService(SQLiteBackend(str(tmp_path / ".tausik" / "tausik.db")))
@@ -155,7 +156,10 @@ def test_infrastructure_blocked_preserves_round_budget(cohort_svc):
 
 def test_write_capable_host_must_not_be_l3_pass(cohort_svc, monkeypatch):
     """Negative: write-capable surface stays infrastructure, never product green."""
-    cfg = {"review": {"l3_host": {"tools": ["Read", "Write", "Grep"]}}}
+    cfg = {
+        "workflow_profile": "strict",
+        "review": {"l3_host": {"tools": ["Read", "Write", "Grep"]}},
+    }
     monkeypatch.setattr("project_config.load_config", lambda *a, **k: cfg)
     opened, _ = execute_cohort_request(cohort_svc, {"action": "open", "tasks": ["a"], "json": True})
     assert opened["l3_capability"]["ok"] is False
@@ -181,3 +185,7 @@ def test_write_capable_host_must_not_be_l3_pass(cohort_svc, monkeypatch):
                 "json": True,
             },
         )
+
+
+# These tests exercise the explicitly selected strict workflow.
+pytestmark = pytest.mark.usefixtures("strict_workflow_config")

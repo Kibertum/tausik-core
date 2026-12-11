@@ -356,7 +356,7 @@ TOOLS_EXTRA = [
                 },
                 "trigger": {
                     "type": "string",
-                    "enum": ["verify", "task-done"],
+                    "enum": ["verify", "task-done", "check"],
                     "description": (
                         "Gate trigger to run. Defaults to `verify` (heavy "
                         "gates). `task-done` exists for parity / dry-run."

@@ -494,7 +494,8 @@ def test_the_auto_verify_branch_forwards_the_acknowledgement(conn, monkeypatch, 
     import gate_verify_first
 
     monkeypatch.setattr(
-        "project_config.load_config", lambda *_a, **_k: {"task_done": {"auto_verify": True}}
+        "project_config.load_config",
+        lambda *_a, **_k: {"workflow_profile": "strict", "task_done": {"auto_verify": True}},
     )
     monkeypatch.setattr(
         "project_config.get_gates_for_trigger",

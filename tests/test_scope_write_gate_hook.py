@@ -53,6 +53,7 @@ def _make_db(tmp_path, tasks):
     """tasks: [(slug, status, scope_paths_json_or_None)]"""
     tausik = tmp_path / ".tausik"
     tausik.mkdir(exist_ok=True)
+    (tausik / "config.json").write_text(json.dumps({"workflow_profile": "strict"}))
     db = tausik / "tausik.db"
     conn = sqlite3.connect(str(db))
     conn.execute(canonical_ddl("tasks"))

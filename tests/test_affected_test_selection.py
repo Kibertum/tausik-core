@@ -48,6 +48,11 @@ def test_every_affected_test_carries_its_selection_evidence(tmp_path):
     assert "direct-import:alpha" in plan.reasons["tests/test_importer.py"]
     assert "direct-import:scripts/alpha.py" in plan.reasons["tests/test_importer.py"]
     assert "declared-scope:scripts/alpha.py" in plan.reasons["tests/test_declared.py"]
+    _write(tmp_path, "tests/test_new.py", "import alpha\n\ndef test_new(): alpha.alpha()\n")
+    _write(tmp_path, "tests/test_declared.py", "def test_unrelated(): pass\n")
+    refreshed = ats.select_affected_tests(["scripts/alpha.py"], root=str(tmp_path))
+    assert "tests/test_new.py" in refreshed.test_files
+    assert "tests/test_declared.py" not in refreshed.test_files
 
 
 def test_changed_conftest_selects_only_its_fixture_subtree(tmp_path):

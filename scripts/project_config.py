@@ -445,7 +445,12 @@ def get_gates_for_trigger(
     Post-scope gates are excluded — their implementations take the QG-2 close
     context, not ``(gate, files)``; `gate_post_scope` runs them.
     """
+    if cfg is None:
+        cfg = load_config() if tausik_dir is None else load_config(tausik_dir)
     all_gates = load_gates(cfg, tausik_dir)
+    quick = trigger == "check"
+    if quick:
+        trigger = "verify"
     result = []
     for name, gate in all_gates.items():
         if not gate.get("enabled", True):
@@ -455,4 +460,6 @@ def get_gates_for_trigger(
         triggers = gate.get("trigger", [])
         if trigger in triggers:
             result.append({**gate, "name": name})
-    return result
+    from workflow_policy import select_gates
+
+    return select_gates(result, cfg, quick=quick)

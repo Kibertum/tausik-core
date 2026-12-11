@@ -100,7 +100,6 @@ _GRANDFATHERED = {
     "test_external_flags_are_real.py",
     "test_gate_command_neutering.py",
     "test_gate_truncation_pipe.py",
-    "test_ide_single_source.py",
     "test_mcp_answers_prompts_list.py",
     "test_mcp_no_deprecated_primitives.py",
     "test_migrations.py",

@@ -10,6 +10,25 @@ from tausik_utils import ServiceError
 from test_delivery_budget import delivery as delivery
 
 
+@pytest.mark.workflow_standard
+def test_standard_does_not_infer_package_membership_from_related_files(delivery):
+    from delivery_budget import candidate_for
+    from delivery_verify import operation_targets
+
+    svc, _ = delivery
+    package = create(svc, "work", review_limit=1, verify_limit=1)
+    observe(svc, "work")
+    op = reserve(svc.be._conn, "work", "verify", "first")
+    finish(svc.be._conn, op["operation_id"], passed=True, result={})
+    svc.task_add(None, "related", "Independent task", goal="Different work")
+    svc.task_update("related", relevant_files=json.dumps(["src.py"]))
+    assert candidate_for(svc.be._conn, "related") is None
+    assert operation_targets(svc.be._conn, "related", ["src.py"]) == []
+    assert candidate_for(svc.be._conn, "work") == package["candidate_id"]
+    with pytest.raises(ServiceError, match="BUDGET_EXHAUSTED"):
+        reserve(svc.be._conn, "work", "verify", "second")
+
+
 def test_unlinked_task_on_same_scope_inherits_exhausted_budget(delivery):
     svc, _ = delivery
     initial = create(svc, "work", review_limit=1, verify_limit=1)

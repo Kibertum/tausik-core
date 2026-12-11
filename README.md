@@ -10,9 +10,9 @@ TAUSIK sits on top of the AI coding agent you already use — Claude Code, Curso
 
 **Where it sits.** The field calls this discipline *harness engineering*: a harness is the agent loop, the tool interface, context management and control mechanisms. TAUSIK is not a harness — the loop and the tools belong to Claude Code, Cursor, Codex and the rest. It is the verification and control layer on top of them: what makes it different is that nothing counts as done without evidence.
 
-[![v1.17.0](https://img.shields.io/badge/version-v1.17.0-blue.svg)](https://github.com/Kibertum/tausik-core/releases)
-[![signed receipts: ed25519](https://img.shields.io/badge/signed%20receipts-ed25519-6f42c1.svg)](docs/en/receipts.md)
-[![15124 tests](https://img.shields.io/badge/tests-15124-brightgreen.svg)](#proof-tausik-built-tausik)
+[![v1.18.0](https://img.shields.io/badge/version-v1.18.0-blue.svg)](https://github.com/Kibertum/tausik-core/releases)
+[![optional audit: ed25519](https://img.shields.io/badge/optional%20audit-ed25519-6f42c1.svg)](docs/en/receipts.md)
+[![15181 tests](https://img.shields.io/badge/tests-15181-brightgreen.svg)](#proof-tausik-built-tausik)
 [![coverage 76%](https://img.shields.io/badge/coverage-76%25-green.svg)](#proof-tausik-built-tausik)
 [![0 dependencies](https://img.shields.io/badge/dependencies-0-brightgreen.svg)](#whats-inside)
 [![License: Apache 2.0](https://img.shields.io/badge/license-Apache%202.0-blue.svg)](LICENSE)
@@ -22,21 +22,16 @@ TAUSIK sits on top of the AI coding agent you already use — Claude Code, Curso
 
 ## See it catch a lie
 
-This is real output of `tausik demo` (about 10 seconds, no network, no LLM key, run in a throwaway sandbox):
+`tausik demo` runs the real CLI in a throwaway sandbox, without network,
+an LLM key or a signing key. It demonstrates three outcomes:
 
-```
-== The agent says "tests pass" without running them, and tries to close.
-   Error: QG-2 Implementation Gate failed: verify-first — QG-2: task 'fix-add' declares no relevant_files, so no verify run can certify it...
+1. A claim that tests pass cannot close the task without a real check.
+2. The real test fails on the deliberately broken implementation.
+3. After the fix, verification passes and the task closes with a local run record.
 
-== The real check runs. The claim was false.
-   FAILED tests/test_calc.py::test_add - assert 0 == 4
-   1 failed in 0.09s
-   Receipt: signed (run #2, key bacfee7a6aef38ea).
-
-== The agent actually fixes the bug. Now the close goes through, with a receipt.
-   Receipt: signed (run #3, key bacfee7a6aef38ea).
-   Task 'fix-add' completed.
-```
+Standard is the default: short contracts, real completion checks and project memory.
+L2/L3 and signed receipts are optional; `strict` remains an explicit choice.
+See the [workflow and migration guide](docs/en/workflow.md).
 
 Run it yourself after installing: `.tausik/tausik demo`.
 
@@ -171,11 +166,13 @@ Hooks run in **Claude Code, Qwen Code and Codex** (Codex runs them only after yo
 Every feature and fix of TAUSIK went through the same checkpoints that ship in the box.
 
 - **Every task closed with a goal and acceptance criteria**, none without a passing check.
-- **15124 tests**; **76% line coverage** of `scripts/` (refresh with `pytest tests/ --cov=scripts --cov-report=json:coverage.json`).
+- **15181 tests**; **76% line coverage** of `scripts/` (refresh with `pytest tests/ --cov=scripts --cov-report=json:coverage.json`).
 - **0 core dependencies** — Python 3.11+ standard library; MCP packages live in an isolated `.tausik/venv/`.
 - **One disclosed update endpoint** — every session-start attempt sends an anonymous GET to `api.github.com/repos/Kibertum/tausik-core/releases/latest`; a newer release blocks the start. The request contains no project name, path, user, schema or installed version. `"updates": {"check": false}` in `.tausik/config.json` sends no request and allows start with an explicit unverified-version warning. The standalone cached check remains at most daily.
 
 ## The standard behind it
+
+The historical declaration below applies to `strict`; it is not a blanket conformance claim for `standard`.
 
 TAUSIK conforms to SENAR v1.5 Core, self-declared, as of 2026-09-23. [SENAR](https://senar.tech) is an open engineering standard for AI-assisted development; you don't need to read it to use TAUSIK. The disclosure the standard requires with that claim: No SHALL is handled under §13.5, and no SHOULD of the claimed scope is unimplemented. **[TAUSIK and SENAR →](docs/en/senar.md)** · **[Compliance matrix →](docs/en/senar-compliance-matrix.md)**
 

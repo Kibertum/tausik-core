@@ -444,6 +444,7 @@ def generate_agents_md(
     Preserves existing AGENTS.md if present.
     """
     from bootstrap_templates import build_full_body, write_generated_rules
+    from workflow_policy import config_for
 
     body = build_full_body(
         project_name,
@@ -454,6 +455,7 @@ def generate_agents_md(
         context_tier=context_tier,
         output_mode=output_mode,
         governance_profile=governance_profile,
+        workflow_config=config_for(os.path.join(project_dir, ".tausik")),
         # project_dir is withheld deliberately. AGENTS.md is read by kilo, codex
         # and others, so no profile on disk answers for it, and the enforcement
         # notice must say UNKNOWN rather than borrow Claude's answer.

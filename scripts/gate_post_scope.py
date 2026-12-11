@@ -73,11 +73,16 @@ def _enabled_map(svc: Any) -> dict[str, bool]:
             _log.warning("Post-scope gates: no project directory on the service — gates stay ON")
             return {}
         gates = load_gates(tausik_dir=os.path.join(root, ".tausik"))
-        return {
+        enabled = {
             name: bool(g.get("enabled", True))
             for name, g in gates.items()
             if g.get("phase") == PHASE_POST_SCOPE
         }
+        from workflow_policy import is_strict
+
+        if not is_strict(os.path.join(root, ".tausik")):
+            enabled["verify_first"] = True
+        return enabled
     except Exception as e:  # noqa: BLE001 — unknown policy is not "off"
         _log.warning(
             "Post-scope gate config unreadable (%s: %s) — gates stay ON", type(e).__name__, e

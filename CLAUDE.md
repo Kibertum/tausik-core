@@ -1,36 +1,24 @@
 # CLAUDE.md
 
-# TAUSIK — фреймворк AI-агентов
+TAUSIK: цель, критерии, ограничения → `task start` → реализация → реальные проверки → `task done --ac-verified`.
 
-TAUSIK conforms to SENAR v1.5 Core, self-declared, as of 2026-09-23.
+- `standard` по умолчанию; L2/L3 и подписи включаются явно. Связанный scope предупреждает; CI, секреты и служебные пути защищены.
+- MCP-first; при недоступном или устаревшем MCP используй CLI. Меняй исходники; deployed-копии обновляет bootstrap. Service проверяет, backend пишет DB.
+- Проверяй поведение без дублей и mock-only тестов. Быстрые проверки не заменяют финальные. Пиши код и комментарии на английском (решение #404).
+- Решения и тупики сохраняй в памяти проекта. Commit/push/publication выполняй в рамках уже данного разрешения.
+- Время сессии — сигнал, не ворота: сохрани контекст при приближении лимита.
 
-## Принципы
+What belongs here: только краткие правила и указатели; обновление — `docs/ru/claude-md-guide.md`.
+Контракт и необязательная estimation в tool calls: `docs/ru/agent-contract.md`. Процесс: `docs/ru/workflow.md`.
+Ограничения: `docs/ru/known-limitations.md`. Тесты: `docs/ru/testing-principles.md`.
+Стек расширяется через `custom_stacks`; filesize — рекомендация (500 строк), детали в конфигурации.
+Историческая декларация strict: TAUSIK conforms to SENAR v1.5 Core, self-declared, as of 2026-09-23. Она не распространяется автоматически на standard.
 
-- **Нулевая толерантность к тихим ошибкам.** Ошибка CLI — заведи баг-задачу.
-- **Agent-first.** Перед закрытием: "поймёт ли свежий агент?"
-- **Dogfooding.** Мы сами пользователь. Неудобно — баг.
+## Компакция
 
-## Ограничения (жёсткие)
+Сохрани активную задачу и slug, scope и квитанцию verify (локальную запись в standard), замеры сессии с числами, отменённые правила, запреты владельца и открытые развилки.
 
-**Что имеет право стоять здесь:** `docs/ru/claude-md-guide.md`.
-
-
-- **Нет кода без задачи.** `task start <slug>` перед Write/Edit.
-- **QG-0 Context Gate.** `task start` требует goal + acceptance_criteria.
-- **QG-2 Verify-First.** `task done <slug> --ac-verified --verify` — проверка и закрытие одним вызовом.
-- **Проверка соразмерна правке.** Scoped verify; полная лента — CI и тег. Тест — на поведение.
-- **Нет коммита без gates.** Исправь blocking failures.
-- **Нет прямого доступа к БД.** Только MCP/CLI.
-- **Не угадывай аргументы CLI.** `tausik <cmd> --help` или `docs/ru/cli.md`.
-- **Не редактируй `.claude/`** — исходники в корне (`scripts/`, `docs/`, `harness/`, `bootstrap/`).
-- **MCP-first**, если есть MCP-эквивалент.
-- **Git: спроси перед commit/push.**
-- **Макс. 500 строк/файл** (гейт filesize).
-- **Журналируй:** `task log <slug> "msg"` после каждого шага.
-- **Время и ёмкость сессии — сигнал, не ворота** (#376).
-- **Код и комментарии по-английски** (#404).
-
-## Answer shape (#407)
+## Answer shape
 
 - Use user's language.
 - SHAPE, omit empty: done → verified by → left → your call.
@@ -40,23 +28,10 @@ TAUSIK conforms to SENAR v1.5 Core, self-declared, as of 2026-09-23.
 - Steps: numbered, one action each, last ≤2 min; ≤5/group unless more needed; tangent last; estimate if useful.
 - PRE-SEND: delete announcements, recaps, side branches, empty hedges; first line = next action; last = current state.
 
-## Память
+## Test discipline
 
-| Система | Когда |
-|---|---|
-| **TAUSIK memory** (`memory add`) | Паттерны/dead ends/conventions ЭТОГО проекта |
-| **Общая база** (`memory add --global`) | Факт об инструменте, верный вне проекта; без секретов |
-| **Claude auto-memory** (`~/.claude/`) | Привычки пользователя; НЕ знания и правила TAUSIK |
+File changes alone do not require tests. Reuse behavioral coverage; remove redundant existence, wording/count, import-only and mock-only checks. Preserve security and public contracts. Details: `docs/en/testing-principles.md`.
 
-CLI: ВСЕГДА `.tausik/tausik <команда>`. НИКОГДА `python scripts/project.py` напрямую.
-
-## Компакция
-
-Через сжатие контекста переноси дословно: активную задачу и slug; scope и квитанцию verify; замеры сессии с числами; отменённые правила; запреты владельца; открытые развилки. Выбрасывай нарратив и вывод инструментов — не эти шесть.
-
-## Reference
-
-Контракт (estimation в tool calls, SENAR, roles, custom_stacks, QG-2): `docs/ru/agent-contract.md`. Архитектура: `docs/ru/architecture.md`. Что НЕ гарантировано: `docs/ru/known-limitations.md`.
 
 <!-- DYNAMIC:START -->
 <!-- DYNAMIC:END -->

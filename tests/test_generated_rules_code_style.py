@@ -190,3 +190,7 @@ class TestTheSectionStaysCheap:
 
     def test_it_says_two_rules_and_ships_two(self):
         assert bt.CODE_STYLE.count("\n- **") == 2
+
+
+# These tests exercise the explicitly selected strict workflow.
+pytestmark = pytest.mark.usefixtures("strict_workflow_config")

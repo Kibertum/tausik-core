@@ -65,6 +65,10 @@ def cmd_receipt(svc, args) -> None:
         sys.exit(2)
 
     envelope = stored["envelope"]
+    if envelope.get("format") == "tausik-local/v1":
+        print(f"Local verification record #{stored['run_id']} (unsigned)")
+        print(json.dumps(envelope, ensure_ascii=False, indent=2, sort_keys=True))
+        return
     if getattr(args, "json", False):
         print(json.dumps(envelope, ensure_ascii=False, indent=2, sort_keys=True))
     else:

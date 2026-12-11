@@ -14,6 +14,28 @@ is not executed, and those five sessions are the evidence.
 
 RU mirror: [`../ru/publishing.md`](../ru/publishing.md).
 
+## Resume without repeating completed steps
+
+Keep the development/public SHAs fixed. Run the existing check with `--tag`:
+
+```sh
+tausik publish verify --from <development-sha> --snapshot <public-sha> --tag vX.Y.Z
+```
+
+It prints the candidate and one missing step. It changes no refs or files.
+Matching tags and Releases are not recreated; conflicting tags or unreadable
+remote state refuse. Repeat the check after performing the printed step through
+the normal owner-approved command. CI/signature checks still precede a new tag.
+
+If the signature expires or a failed push spends its nonce, rerun only the
+original workflow's last `protected-verifier` job:
+`gh run rerun <run-id> --job <protected-verifier-job-id>`. Download its updated
+attestation artifact into `dist/` and repeat `publish ci-check`. The signer
+revalidates retained reports; platform tests do not rerun. The Windows job
+retains its own attempt identity. TTL/signature/nonce checks remain unchanged.
+This applies to releases built with the updated workflow; immutable older
+workflow revisions are not modified.
+
 ## Which is which
 
 | Line | What it is | What lives there |

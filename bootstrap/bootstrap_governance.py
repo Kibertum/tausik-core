@@ -12,6 +12,33 @@ GENERATED_HASH_PREFIX = "<!-- TAUSIK:GENERATED-SHA256:"
 DYNAMIC_START = "<!-- DYNAMIC:START -->"
 DYNAMIC_END = "<!-- DYNAMIC:END -->"
 
+STANDARD_RULES = """## Task workflow
+
+- Before editing, create and start a task with a goal, acceptance criteria and constraints.
+- Keep the contract short. Use a plan only when it helps the work.
+- Search project memory before repeating an investigation. Record useful decisions and dead ends.
+- Related files outside scope produce advice. Record a short reason when extending scope.
+- Explicitly declare protected CI, secret and installed-runtime paths before changing them.
+- During work, run focused checks. Before done, run the task's complete configured checks.
+- Close only with current passing verification and acceptance evidence. TAUSIK finds the run itself.
+- External review is optional. Recommend it for security, database migration, billing and infrastructure.
+- Preserve task context in the project when changing sessions or harnesses.
+- **Project memory** holds project facts (`memory add`); **Shared knowledge** holds reusable tools (`memory add --global`); **Agent auto-memory** holds personal preferences. Never share secrets or client identifiers.
+- Code is written in English. Project knowledge goes to `memory add`.
+- Hooks enforce rules where the host supports and trusts them; CLI/service checks remain available everywhere.
+- Use MCP tools first; use the project CLI when MCP is unavailable or stale.
+- Commit, push and publish only within the owner's authorization.
+
+`workflow_profile`: `standard` by default, `light` for minimal accompaniment,
+`strict` for explicitly requested enforcement. Signatures are optional via
+`audit.signed_receipts`. Both light and standard require real verification.
+"""
+
+
+def standard_body(header: str, response_language: str) -> str:
+    return "\n".join((header, STANDARD_RULES, response_language, DYNAMIC_START, DYNAMIC_END))
+
+
 MEMORY_ONLY_RULES = """## Governance profile: memory-only
 
 This project keeps TAUSIK as project memory, retrieval, and a light backlog.

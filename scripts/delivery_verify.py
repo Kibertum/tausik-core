@@ -78,6 +78,19 @@ def operation_targets(conn, slug, files):
         candidate = candidate_for(conn, member)
         if candidate:
             candidates.setdefault(candidate, member)
+    from verify_run_record import _project_dir_from_conn
+    from workflow_policy import is_strict
+    import os
+
+    if not is_strict(os.path.join(_project_dir_from_conn(conn), ".tausik")):
+        return list(candidates.values())
+    independent_from = set()
+    for candidate in candidates:
+        row = conn.execute(
+            "SELECT contract_json FROM delivery_packages WHERE candidate_id=?", (candidate,)
+        ).fetchone()
+        origin = json.loads(row["contract_json"]).get("independent_work", {})
+        independent_from.update(origin.get("previous_candidate_ids", []))
     paths = {str(p).replace("\\", "/").casefold() for p in (files or [])}
     for row in conn.execute(
         "SELECT slug,relevant_files FROM tasks WHERE status!='done' ORDER BY id"
@@ -90,6 +103,6 @@ def operation_targets(conn, slug, files):
                 candidate = candidate_for(conn, row["slug"])
             except DeliveryAmbiguous:
                 continue
-            if candidate:
+            if candidate and candidate not in independent_from:
                 candidates.setdefault(candidate, row["slug"])
     return list(candidates.values())

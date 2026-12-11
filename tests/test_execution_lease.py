@@ -1440,3 +1440,7 @@ def test_task_update_with_lease_rebinds_package_and_refuses_incomplete_complex(s
         nonce=lease["nonce"],
         package_policy="strict",
     )
+
+
+# These tests exercise the explicitly selected strict workflow.
+pytestmark = pytest.mark.usefixtures("strict_workflow_config")

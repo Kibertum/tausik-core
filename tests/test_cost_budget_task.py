@@ -347,7 +347,8 @@ def _run_hook(
         [sys.executable, HOOK_PATH],
         input=json.dumps(payload or {}),
         capture_output=True,
-        text=True, encoding="utf-8",
+        text=True,
+        encoding="utf-8",
         cwd=cwd,
         env=env,
         timeout=10,
@@ -441,7 +442,8 @@ class TestHookSilentNoOp:
             [sys.executable, HOOK_PATH],
             input="this is not json {",
             capture_output=True,
-            text=True, encoding="utf-8",
+            text=True,
+            encoding="utf-8",
             cwd=proj,
             env={**os.environ, "CLAUDE_PROJECT_DIR": proj},
             timeout=10,
@@ -662,3 +664,7 @@ class TestHookUnits:
 def teardown_module(_module):
     # Best-effort cleanup of any sqlite3 connections that escaped fixtures.
     sqlite3.enable_callback_tracebacks(False)
+
+
+# These tests exercise the explicitly selected strict workflow.
+pytestmark = pytest.mark.usefixtures("strict_workflow_config")

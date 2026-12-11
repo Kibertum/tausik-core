@@ -374,7 +374,7 @@ def no_envelope(monkeypatch):
     """Disable the envelope timeout — these tests drive a stubbed `run_gates`."""
     monkeypatch.setattr(
         "project_config.load_config",
-        lambda *a, **k: {"verify_pipeline_timeout_seconds": 0},
+        lambda *a, **k: {"workflow_profile": "strict", "verify_pipeline_timeout_seconds": 0},
     )
 
 

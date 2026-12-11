@@ -128,10 +128,16 @@ def _bound_task_package(svc: Any, slug: str) -> dict[str, Any] | None:
 
 
 def require_task_argument_binding(
-    lease: Mapping[str, Any], route: str, arguments: Mapping[str, object]
+    lease: Mapping[str, Any],
+    route: str,
+    arguments: Mapping[str, object],
+    *,
+    planning_metadata: bool = False,
 ) -> None:
     """Keep task-scoped mutations on the task selected by this thread."""
     if route in _REBIND_ROUTES or route in _UNBOUND_TASK_ROUTES:
+        return
+    if planning_metadata:
         return
     if route == "tausik_task_review" and "cohort" in arguments:
         route = "tausik_review_cohort"
@@ -181,6 +187,21 @@ def require_task_argument_binding(
             "TASK_BINDING_MISMATCH",
             f"lease is bound to {bound!r}, not task {slug!r}",
         )
+
+
+def allows_planning_metadata(svc: Any, route: str, arguments: Mapping[str, object]) -> bool:
+    """Planning a new task does not require selecting it as implementation work."""
+    from workflow_policy import is_strict
+
+    if route not in {"tausik_task_plan", "tausik_task_log", "cli_task_mutation"}:
+        return False
+    if route == "cli_task_mutation" and arguments.get("action") not in {"plan", "log"}:
+        return False
+    if is_strict(svc.tausik_dir()):
+        return False
+    slug = arguments.get("slug")
+    task = svc.be.task_get(slug) if isinstance(slug, str) else None
+    return bool(task and task.get("status") == "planning")
 
 
 def route_allows_package_bypass(route: str | None, lease: Mapping[str, Any] | None = None) -> bool:

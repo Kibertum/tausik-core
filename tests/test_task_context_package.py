@@ -17,6 +17,8 @@ from task_context_package import (
     serialize_task_context_package,
 )
 
+pytestmark = pytest.mark.usefixtures("strict_workflow_config")
+
 
 @pytest.fixture
 def svc(tmp_path):

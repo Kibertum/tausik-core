@@ -13,6 +13,7 @@ a temporary directory and is removed at the end; the current project is not touc
 from __future__ import annotations
 
 import os
+import json
 import shutil
 import stat
 import subprocess
@@ -121,7 +122,11 @@ def run_demo(keep: bool = False) -> int:
         _git(["add", "-A"], sandbox)
         _git(["commit", "-qm", "calc with a bug"], sandbox)
         _cli(["init", "--name", "demo"], sandbox, env)
-        _cli(["key", "init"], sandbox, env)
+        # The demo is self-contained and demonstrates the default local proof.
+        policy_path = os.path.join(env["TAUSIK_DIR"], "demo-policy.json")
+        with open(policy_path, "w", encoding="utf-8") as policy:
+            json.dump({"workflow_profile": "standard"}, policy)
+        env["TAUSIK_USER_CONFIG"] = policy_path
 
         _say("A throwaway project: calc.py has a bug, tests/test_calc.py catches it.")
         _say("The agent opens a task with a definition of done.")
@@ -144,8 +149,8 @@ def run_demo(keep: bool = False) -> int:
         r = _cli(["task", "done", "fix-add", "--ac-verified"], sandbox, env)
         # Refused for the RIGHT reason: no check backs the claim. A refusal for any other
         # cause (a crashing gate, say) would be a demo showing something that is not there.
-        ok &= r.returncode != 0 and "verify-first" in r.stderr + r.stdout
-        _show(r.stderr + r.stdout, 1, pick=("verify-first",))
+        ok &= r.returncode != 0 and "local-verification" in r.stderr + r.stdout
+        _show(r.stderr + r.stdout, 1, pick=("local-verification",))
 
         _say("The real check runs. The claim was false.")
         r = _cli(
@@ -156,7 +161,9 @@ def run_demo(keep: bool = False) -> int:
         ok &= r.returncode != 0 and "FAILED tests/test_calc.py::test_add" in r.stdout + r.stderr
         _show(r.stdout + r.stderr, 4, pick=("FAILED", "failed in", "Receipt:"))
 
-        _say("The agent actually fixes the bug. Now the close goes through, with a receipt.")
+        _say(
+            "The agent actually fixes the bug. Now the close goes through, with a local run record."
+        )
         _write(sandbox, "calc.py", _FIXED)
         _cli(
             [

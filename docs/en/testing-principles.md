@@ -8,6 +8,12 @@ Guidance for contributors and agents working on TAUSIK core (`scripts/`, MCP han
 
 ## When to add or extend a test
 
+For a local bug, give its task only the actual changed paths, reproduce it on a
+small real fixture, repair it and run one scoped verify for the finished fix.
+Do not reuse the whole release task's historical file list. Hook fixtures own
+their CWD/configuration/ticket paths and clear inherited debug bypasses.
+Use the fresh verification handle at closure; do not dispatch the same tests again.
+
 | Situation | Action |
 |-----------|--------|
 | Behaviour changed | Add or update assertions for the new observable outcome (CLI text, service method, DB row shape, gate decision). |

@@ -80,7 +80,8 @@ def _verify_gate_only(monkeypatch):
         return real_for_trigger(trigger, cfg)
 
     monkeypatch.setattr(
-        "project_config.load_config", lambda *a, **k: {"task_done": {"auto_verify": False}}
+        "project_config.load_config",
+        lambda *a, **k: {"workflow_profile": "strict", "task_done": {"auto_verify": False}},
     )
     monkeypatch.setattr("project_config.get_gates_for_trigger", fake_for_trigger)
 

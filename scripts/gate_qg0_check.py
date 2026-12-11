@@ -166,6 +166,10 @@ def check_qg0_start(
             f"QG-0 Context Gate: '{slug}' cannot start — missing {', '.join(missing)}. "
             f"Fix: .tausik/tausik task update {slug} --goal '...' --acceptance-criteria '...'"
         )
+    from workflow_policy import is_strict
+
+    if not is_strict():
+        return warnings
     from ac_placeholder import refusal as placeholder_refusal  # substance, not presence
 
     if thin := placeholder_refusal(task["goal"], task["acceptance_criteria"]):

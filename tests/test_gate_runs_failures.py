@@ -147,3 +147,7 @@ class TestTriggerAndDuration:
     def test_duration_survives_to_the_row(self, conn, monkeypatch):
         _run(conn, monkeypatch, [_gate("filesize", False)])
         assert conn.execute("SELECT duration_ms FROM gate_runs").fetchone()[0] == 3
+
+
+# These tests exercise the explicitly selected strict workflow.
+pytestmark = pytest.mark.usefixtures("strict_workflow_config")

@@ -4,6 +4,10 @@
 
 <!-- doc-map: reader=user; zone=configuration -->
 
+## Профиль рабочего процесса
+
+`workflow_profile`: `light`, `standard` (по умолчанию), `strict`. Подписи включаются отдельно через `audit.signed_receipts`. Переход и гарантии завершения описаны в [рабочем процессе](workflow.md).
+
 Все настройки в `.tausik/config.json` в корне проекта. Что не указано — берёт документированный дефолт. Override — добавь ключ в top-level объект (НЕ под `bootstrap` — там bootstrap управляет).
 
 См. также: [environment.md](environment.md) — env-переменные, [permissions.md](../en/permissions.md) — режимы permissions.

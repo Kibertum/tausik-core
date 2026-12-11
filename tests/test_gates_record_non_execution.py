@@ -298,3 +298,7 @@ class TestAGateNameWithNoDetectorIsNonExecutionToo:
             "детектор для этого имени есть — гейт обязан вынести настоящий "
             "вердикт, иначе правка выключила бы проверку вместо её починки"
         )
+
+
+# These tests exercise the explicitly selected strict workflow.
+pytestmark = pytest.mark.usefixtures("strict_workflow_config")

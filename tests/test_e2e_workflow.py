@@ -272,3 +272,7 @@ class TestFullWorkflow:
         assert svc.be.task_get("review-task")["status"] == "review"
         svc.task_done("review-task")
         assert svc.be.task_get("review-task")["status"] == "done"
+
+
+# These tests exercise the explicitly selected strict workflow.
+pytestmark = pytest.mark.usefixtures("strict_workflow_config")

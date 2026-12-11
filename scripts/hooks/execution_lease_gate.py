@@ -151,11 +151,19 @@ def require_live_lease(
                     f"{advisory}; run task start to rebind",
                     file=sys.stderr,
                 )
-            from execution_lease_package import require_task_argument_binding
+            from execution_lease_package import (
+                require_task_argument_binding,
+                allows_planning_metadata,
+            )
 
             for item_route, item_arguments in request_items:
                 if item_route is not None:
-                    require_task_argument_binding(lease, item_route, item_arguments)
+                    require_task_argument_binding(
+                        lease,
+                        item_route,
+                        item_arguments,
+                        planning_metadata=allows_planning_metadata(svc, item_route, item_arguments),
+                    )
                     from work_continuity import enforce_continuity_boundary
 
                     # Refusal state must commit before this hook returns a denial.
@@ -172,8 +180,11 @@ def require_live_lease(
                             raw_tool_input if isinstance(raw_tool_input, Mapping) else {}
                         )
                         actions.append((str(event.get("tool_name") or ""), preflight_input))
-                    for action_tool, action_arguments in actions:
-                        reserve_preflight(backend, lease, action_tool, action_arguments)
+                    from workflow_policy import is_strict
+
+                    if is_strict(svc.tausik_dir()):
+                        for action_tool, action_arguments in actions:
+                            reserve_preflight(backend, lease, action_tool, action_arguments)
                     for item_route, item_arguments in request_items:
                         if item_route is None:
                             continue

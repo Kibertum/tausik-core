@@ -52,6 +52,9 @@ def add_publish(sub: argparse._SubParsersAction) -> None:
     vf = ps.add_parser("verify", help="Snapshot tree equals the filtered tree of --from")
     vf.add_argument("--snapshot", required=True, help="Snapshot commit to check")
     vf.add_argument("--from", dest="source", default="HEAD", help="Source revision (default HEAD)")
+    vf.add_argument(
+        "--tag", help="Also show the next missing publication step, without executing it"
+    )
     ci = ps.add_parser(
         "ci-check", help="Require exact-SHA Tests and a fresh qualification v2 attestation"
     )

@@ -28,6 +28,7 @@ from gate_test_resolver import (
     resolve_test_files_for_relevant,
     test_roots,
     top_level_imports,
+    selection_snapshot,
 )
 from gate_test_source_edges import source_test_edges_for_relevant
 from security_pattern import is_security_sensitive
@@ -173,6 +174,7 @@ def _explain_affected(
     return explained
 
 
+@selection_snapshot
 def select_affected_tests(
     relevant_files: list[str] | None, *, root: str | None = None
 ) -> AffectedTestPlan:
