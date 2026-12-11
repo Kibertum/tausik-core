@@ -382,6 +382,7 @@ def _hook(consumer: Path, host: str, name: str, payload: dict[str, object]):
             "session_start.py": "SessionStart",
             "user_prompt_submit.py": "UserPromptSubmit",
             "can_stop_gate.py": "Stop",
+            "codex_observer.py": "PostToolUse",
             "memory_preflight_posttool.py": "PostToolUse",
         },
         "cursor": {
@@ -966,7 +967,7 @@ def test_host_consumer_completes_clean_or_upgraded_journey(published_repo, tmp_p
             "title": "upgrade journey",
             "goal": f"Prove the upgraded {host} lifecycle remains operational",
             "acceptance_criteria": (
-                "AC-1 lifecycle completes. AC-2 Negative: work Stop blocks before done."
+                "AC-1 lifecycle completes. AC-2 out-of-scope writes remain denied."
                 if host == "codex"
                 else (
                     "AC-1 lifecycle completes. AC-2 Negative: Cursor keyword_detector "
@@ -999,25 +1000,30 @@ def test_host_consumer_completes_clean_or_upgraded_journey(published_repo, tmp_p
         ).fetchone()
     assert bound == (unbound[0], unbound[1], "upgrade-journey")
     if host == "codex":
-        read_turn = {
+        denied = _host_pretool(
+            consumer,
+            host,
+            {
+                "session_id": "matrix-thread-a",
+                "tool_name": "Write",
+                "tool_input": {"file_path": str(consumer / "outside.py"), "content": "x = 1"},
+            },
+        )
+        assert json.loads(denied.stdout)["hookSpecificOutput"]["permissionDecision"] == "deny"
+        observation = {
             "session_id": "matrix-thread-a",
-            "turn_id": "matrix-read",
-            "prompt": "Which tasks are open?",
+            "tool_use_id": "matrix-task-start",
+            "tool_name": "mcp__tausik_project__tausik_task_start",
         }
-        _hook(consumer, host, "user_prompt_submit.py", read_turn)
-        assert _hook(consumer, host, "can_stop_gate.py", read_turn).stdout == ""
-        assert _hook(consumer, host, "can_stop_gate.py", read_turn).stdout == ""
-
-        work_turn = {
-            "session_id": "matrix-thread-a",
-            "turn_id": "matrix-work",
-            "prompt": "finish the upgrade journey",
-        }
-        _hook(consumer, host, "user_prompt_submit.py", work_turn)
-        blocked = _hook(consumer, host, "can_stop_gate.py", work_turn)
-        assert blocked.stdout == ""
-        blocked_again = _hook(consumer, host, "can_stop_gate.py", work_turn)
-        assert blocked_again.stdout == ""
+        with sqlite3.connect(db) as conn:
+            before_observation = conn.execute("SELECT COUNT(*) FROM usage_events").fetchone()[0]
+        _hook(consumer, host, "codex_observer.py", observation)
+        _hook(consumer, host, "codex_observer.py", observation)
+        with sqlite3.connect(db) as conn:
+            assert (
+                conn.execute("SELECT COUNT(*) FROM usage_events").fetchone()[0]
+                == before_observation + 1
+            )
     else:
         cursor_turn = {
             "conversation_id": "matrix-thread-a",
@@ -1042,7 +1048,7 @@ def test_host_consumer_completes_clean_or_upgraded_journey(published_repo, tmp_p
     )
     ac_lines = ["AC-1: ✓ tests/test_calc.py::test_add"]
     if host == "codex":
-        ac_lines.append("AC-2: ✓ production work Stop returned block")
+        ac_lines.append("AC-2: ✓ deployed write guard denied an out-of-scope native edit")
     else:
         # Cursor does not install can_stop_gate; do not claim a Stop block.
         ac_lines.append(
@@ -1106,7 +1112,7 @@ def _assert_boundary_postconditions(
                 conn.execute(
                     "SELECT COUNT(*) FROM can_stop_turns WHERE turn_id IN ('matrix-read','matrix-work')"
                 ).fetchone()[0]
-                == 2
+                == 0
             )
         elif boundary == "pre-lease-stop-regression":
             assert _historical_state(db)["tasks"]
@@ -1116,11 +1122,12 @@ def _assert_boundary_postconditions(
             ).fetchone()
             assert lease is not None and lease[0] is None
         elif boundary == "lease-and-stop-baseline":
-            kinds = tuple(
-                row[0]
-                for row in conn.execute("SELECT request_kind FROM can_stop_turns ORDER BY id")
+            assert (
+                conn.execute(
+                    "SELECT COUNT(*) FROM can_stop_turns WHERE thread_id='matrix-thread-a'"
+                ).fetchone()[0]
+                == 0
             )
-            assert kinds[-2:] == ("read_only", "work")
         elif boundary == "lease-completion":
             lease = conn.execute(
                 "SELECT task_slug,revoked_at FROM execution_leases "
@@ -1233,7 +1240,7 @@ def _assert_boundary_postconditions(
                     "SELECT decision FROM can_stop_turns WHERE turn_id='matrix-work'"
                 )
             )
-            assert decisions == (None,)
+            assert decisions == ()
         elif boundary == "handoff":
             thread = "matrix-handoff-thread"
             _hook(
@@ -1242,12 +1249,6 @@ def _assert_boundary_postconditions(
                 "session_start.py",
                 {"hook_event_name": "SessionStart", "session_id": thread},
             )
-            turn = {
-                "session_id": thread,
-                "turn_id": "matrix-handoff-work",
-                "prompt": "continue the active work",
-            }
-            _hook(consumer, "codex", "user_prompt_submit.py", turn)
             lease = conn.execute(
                 "SELECT id,session_id FROM execution_leases "
                 "WHERE thread_id=? ORDER BY id DESC LIMIT 1",
@@ -1266,13 +1267,16 @@ def _assert_boundary_postconditions(
                 (f"host_context_hard_lease:{lease['id']}", resume),
             )
             conn.commit()
-            assert _hook(consumer, "codex", "can_stop_gate.py", turn).stdout == ""
-            assert (
-                conn.execute(
-                    "SELECT decision FROM can_stop_turns WHERE turn_id='matrix-handoff-work'"
-                ).fetchone()[0]
-                is None
+            denied = _host_pretool(
+                consumer,
+                "codex",
+                {
+                    "session_id": thread,
+                    "tool_name": "Write",
+                    "tool_input": {"file_path": str(consumer / "src/calc.py"), "content": "x = 1"},
+                },
             )
+            assert json.loads(denied.stdout)["hookSpecificOutput"]["permissionDecision"] == "deny"
         elif boundary == "call-budget-recovery-retirement":
             thread = "matrix-budget-thread"
             package = conn.execute(
@@ -1321,17 +1325,19 @@ def _assert_boundary_postconditions(
                 "FROM task_continuity_state WHERE task_slug='next-lifecycle'"
             ).fetchone()
             assert retired is not None and tuple(retired) == (None, None, None, None)
-            turn = {
-                "session_id": thread,
-                "turn_id": "matrix-budget-work",
-                "prompt": "continue the active work",
-            }
-            _hook(consumer, "codex", "user_prompt_submit.py", turn)
-            assert _hook(consumer, "codex", "can_stop_gate.py", turn).stdout == ""
-            decision = conn.execute(
-                "SELECT decision FROM can_stop_turns WHERE turn_id='matrix-budget-work'"
-            ).fetchone()[0]
-            assert decision is None
+            allowed = _host_pretool(
+                consumer,
+                "codex",
+                {
+                    "session_id": thread,
+                    "tool_name": "Write",
+                    "tool_input": {"file_path": str(consumer / "src/calc.py"), "content": "x = 1"},
+                },
+            )
+            assert (
+                not allowed.stdout
+                or json.loads(allowed.stdout)["hookSpecificOutput"]["permissionDecision"] == "allow"
+            )
         else:
             raise AssertionError(f"unhandled upgrade boundary {boundary}")
 

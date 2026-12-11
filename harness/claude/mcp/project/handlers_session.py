@@ -269,6 +269,12 @@ def _handle_session_open(svc: Any, args: dict | None = None) -> str:
     agent still falls back to CLI per /start SKILL.md.
     """
     args = args or {}
+    lease = getattr(svc, "_authorized_execution_lease", None)
+    identity = (
+        {"host": lease["host_instance"], "thread_id": _authorized_host_session_id(svc)}
+        if lease is not None
+        else {}
+    )
 
     # 1. Session — one service policy owns host binding and context ceilings.
     version_check: dict[str, Any] | None = None
@@ -279,7 +285,7 @@ def _handle_session_open(svc: Any, args: dict | None = None) -> str:
         from update_check import session_start_release_check
 
         version_check = session_start_release_check(svc)
-        return open_session(svc)
+        return open_session(svc, **identity)
 
     session_result = _section_with_timeout("session", _session)
     if isinstance(session_result, dict) and "error" not in session_result:

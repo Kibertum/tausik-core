@@ -194,6 +194,9 @@ def check_event(event: dict, project: str, *, trusted_host: str = "codex") -> in
             arguments=_implementation_arguments(tool, tool_input),
         )
     if write_tools.is_write_tool(tool):
+        for gate in (task_gate.main, scope_write_gate.main):
+            if result := _run_gate(gate, event):
+                return result
         return _require_lease(
             event,
             project,
@@ -220,7 +223,7 @@ def check_event(event: dict, project: str, *, trusted_host: str = "codex") -> in
         if cli_requests:
             # Sole doctor may recover without a lease. A compound doctor;write
             # still has only cli_doctor in requests, so check write targets too.
-            doctor_only = all(route == "cli_doctor" for route, _ in cli_requests)
+            doctor_only = all(route in {"cli_doctor", "cli_help"} for route, _ in cli_requests)
             has_write = bool(pwsh_targets or bash_targets or _PWSH_WRITE.match(command))
             if doctor_only and not has_write:
                 return 0

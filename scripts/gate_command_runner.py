@@ -59,12 +59,8 @@ _PYTEST_NO_TESTS_COLLECTED = 5
 # same shape the TAUSIK_VERIFY_FULL injection below already relies on.
 _PYTEST_TOKEN = re.compile(r"(^|\s)pytest(\s|$)")
 
-# One scoped pytest command has a hard per-command budget.  Sending a large but
-# still honest selection as a single argv makes its proof time out; `&&` is
-# executed shelllessly and gives every batch that same budget without raising it.
-# The slowest proof modules take roughly one transport window alone.  Four
-# modules leave them room under the existing per-command timeout; a larger
-# batch makes a complete, honest selection fail merely by aggregation.
+# Preserve the former total budget without restarting pytest and its worker
+# pool every four modules. Constrained hosts may opt into explicit batching.
 _SCOPED_PYTEST_BATCH_SIZE = 4
 
 # The remedy the #182 refusal never named. Kept next to the reason it belongs
@@ -232,6 +228,7 @@ def run_command_gate(gate: dict, files: list[str]) -> GateOutcome:
 
     scope_label = ""
     batch_commands: list[str] | None = None
+    timeout_multiplier = 1
 
     # `file_extensions` объявляет, КОГДА гейт применим, и это не зависит от
     # того, подставляет ли команда {files}. Прежнее условие требовало наличия
@@ -331,9 +328,18 @@ def run_command_gate(gate: dict, files: list[str]) -> GateOutcome:
             )
             batch_commands = None
         else:
+            batch_size = gate.get("pytest_batch_size", len(test_files))
+            if not isinstance(batch_size, int) or isinstance(batch_size, bool) or batch_size < 1:
+                return _outcome.could_not_run(
+                    "invalid_batch_size", "pytest_batch_size must be positive"
+                )
+            if "pytest_batch_size" not in gate:
+                timeout_multiplier = (
+                    len(test_files) + _SCOPED_PYTEST_BATCH_SIZE - 1
+                ) // _SCOPED_PYTEST_BATCH_SIZE
             batches = [
-                test_files[offset : offset + _SCOPED_PYTEST_BATCH_SIZE]
-                for offset in range(0, len(test_files), _SCOPED_PYTEST_BATCH_SIZE)
+                test_files[offset : offset + batch_size]
+                for offset in range(0, len(test_files), batch_size)
             ]
             batch_commands = [
                 cmd.replace("{test_files_for_files}", " ".join(shlex.quote(t) for t in batch))
@@ -410,7 +416,7 @@ def run_command_gate(gate: dict, files: list[str]) -> GateOutcome:
     # shell-less runner normalizes each stage's argv[0] to the OS separator so a
     # configured path like backend/.venv/Scripts/python.exe resolves.
     cmd, line_filter = _extract_truncation_filter(cmd)
-    timeout = gate.get("timeout", 120)
+    timeout = gate.get("timeout", 120) * timeout_multiplier
 
     def _scoped(text: str) -> str:
         """Every outcome of a scoped run carries its scope — pass, fail, timeout,
@@ -429,15 +435,12 @@ def run_command_gate(gate: dict, files: list[str]) -> GateOutcome:
             saw_test_batch = False
             for batch_number, batch in enumerate(batch_commands, 1):
                 returncode, batch_output = _run_shellless(batch, timeout)
-                # Preserve invocation boundaries even when pytest runs serially.
-                # Its terminal summaries alone cannot distinguish batches from echoes.
+                # Preserve invocation boundaries for counts and failure evidence.
                 raw_output += f"\n=== TAUSIK pytest batch {batch_number} ===\n{batch_output}\n"
                 if returncode == 0:
                     saw_test_batch = True
                     continue
-                # Pytest's exit 5 means this particular batch collected no
-                # tests.  It cannot certify a wholly empty run, but it cannot
-                # erase tests a prior batch already ran either.
+                # Exit 5 cannot certify an empty run or erase prior evidence.
                 if is_pytest and returncode == _PYTEST_NO_TESTS_COLLECTED and saw_test_batch:
                     raw_output += (
                         "\npytest batch collected no tests; prior batch evidence retained\n"

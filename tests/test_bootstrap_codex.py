@@ -126,6 +126,7 @@ def test_codex_bootstrap_separates_chat_completion_from_security(tmp_path):
     hooks = bootstrap_codex.build_codex_hooks(str(tmp_path / ".codex"))
     stops = [_script_of(hook["command"]) for entry in hooks["Stop"] for hook in entry["hooks"]]
     assert not any(Path(path).name == "keyword_detector.py" for path in stops)
+    assert not any(Path(path).name == "can_stop_gate.py" for path in stops)
     assert "can_stop_gate.py" not in CODEX_SECURITY_ADAPTERS
     assert "codex_write_gate.py" in CODEX_SECURITY_ADAPTERS
     assert "memory_preflight_posttool.py" in CODEX_SECURITY_ADAPTERS
@@ -194,8 +195,8 @@ class TestНиОднойНераскрываемойПеременной:
         deployed = target / "scripts" / "hooks"
         deployed.mkdir(parents=True)
         for script_name in (
-            "can_stop_gate.py",
-            "user_prompt_submit.py",
+            "session_start.py",
+            "codex_observer.py",
             "codex_write_gate.py",
             "memory_preflight_posttool.py",
         ):
@@ -205,8 +206,8 @@ class TestНиОднойНераскрываемойПеременной:
 
         hooks = bootstrap_codex.build_codex_hooks(str(target), str(runner))
         cases = [
-            ("Stop", "can_stop_gate.py", False),
-            ("UserPromptSubmit", "user_prompt_submit.py", False),
+            ("SessionStart", "session_start.py", False),
+            ("PostToolUse", "codex_observer.py", True),
             ("PreToolUse", "codex_write_gate.py", True),
             ("PostToolUse", "memory_preflight_posttool.py", True),
         ]
@@ -293,10 +294,21 @@ class TestНаборОдинНаДваХоста:
         codex = bootstrap_codex.build_codex_hooks(str(tmp_path / ".codex"))
         assert set(codex) == set(reference), "у codex не тот набор СОБЫТИЙ, что у claude"
         for event in reference:
-            shared = codex[event][:-1] if event in {"PreToolUse", "PostToolUse"} else codex[event]
-            assert [e.get("matcher") for e in shared] == [
-                e.get("matcher") for e in reference[event]
-            ], f"событие {event}: набор матчеров разошёлся"
+            shared = (
+                codex[event][:-2]
+                if event == "PostToolUse"
+                else (codex[event][:-1] if event == "PreToolUse" else codex[event])
+            )
+            expected = [
+                entry.get("matcher")
+                for entry in reference[event]
+                if any(
+                    Path(hook["command"].split()[0]).name
+                    not in bootstrap_codex.CODEX_REDUNDANT_HOOKS
+                    for hook in entry["hooks"]
+                )
+            ]
+            assert [e.get("matcher") for e in shared] == expected
         adapter = codex["PreToolUse"][-1]
         assert adapter["matcher"] == ""
         assert Path(split_hook_command(adapter["hooks"][0]["command"])[3]).name == (

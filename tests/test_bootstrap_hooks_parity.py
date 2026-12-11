@@ -226,5 +226,20 @@ def test_every_host_registers_the_one_declared_set(host, request):
         completion_argv = split_hook_command(completion["hooks"][0]["command"])
         assert Path(completion_argv[3]).name == "memory_preflight_posttool.py"
         assert "--project" in completion_argv
+        observer = live_hooks["PostToolUse"].pop()
+        assert (
+            Path(split_hook_command(observer["hooks"][0]["command"])[3]).name == "codex_observer.py"
+        )
     reference = build_hooks_dict(lambda script, suffix="": f"X/{script}{suffix}")
+    if host == "codex_hooks":
+        from bootstrap_codex import CODEX_REDUNDANT_HOOKS
+
+        for event, entries in reference.items():
+            for entry in entries:
+                entry["hooks"] = [
+                    hook
+                    for hook in entry["hooks"]
+                    if Path(hook["command"].split()[0]).name not in CODEX_REDUNDANT_HOOKS
+                ]
+            reference[event] = [entry for entry in entries if entry["hooks"]]
     assert _shape(live_hooks) == _shape(reference)

@@ -50,6 +50,7 @@ generated from those declarations.
 |---|---|---|
 | `adherence-verification.md` | maintainer | en, ru |
 | `codex-l3-readonly.md` | agent | en, ru |
+| `codex-mcp-identity.md` | user | en, ru |
 | `cost-telemetry.md` | user | en, ru |
 | `dev-doc-checks.md` | maintainer | en, ru |
 | `doctor.md` | user | en, ru |
@@ -169,4 +170,4 @@ generated from those declarations.
 
 - **unpaired** (1): `at-generation-procedure.md`
 
-93 page(s), 92 carried by both languages.
+94 page(s), 93 carried by both languages.

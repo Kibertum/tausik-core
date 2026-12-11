@@ -90,7 +90,10 @@ def _read_prompt() -> str:
 
 
 def _record_trusted_turn(project_dir: str, prompt: str, trusted_host: str | None) -> str | None:
-    if trusted_host not in {"codex", "cursor"}:
+    # Codex Stop is deliberately nonblocking and does not consume this ledger.
+    # Do not open/migrate/write the project DB for an unused completion audit.
+    # Mutation authorization remains in SessionStart and PreToolUse.
+    if trusted_host != "cursor":
         return None
     thread_id = _PAYLOAD.get("session_id") or _PAYLOAD.get("thread_id")
     turn_id = _PAYLOAD.get("turn_id") or _PAYLOAD.get("request_id")

@@ -159,7 +159,8 @@ class TestScopedRunNamesItsScope:
         assert "ERROR collecting tests/test_relation.py" in body
         assert calls and "tests" in calls[0]
 
-    def test_large_scoped_pytest_runs_in_bounded_batches(self, tmp_path, monkeypatch):
+    @pytest.mark.parametrize("batch_size", [None, 4])
+    def test_large_scoped_pytest_runs_in_bounded_batches(self, tmp_path, monkeypatch, batch_size):
         root = _repo_with_one_mapped_test(tmp_path)
         for number in range(13):
             (root / "tests" / f"test_alpha_{number}.py").write_text("def test_x(): pass")
@@ -167,7 +168,7 @@ class TestScopedRunNamesItsScope:
         calls = []
 
         def fake(args, **kwargs):
-            calls.append(args)
+            calls.append((args, kwargs["timeout"]))
 
             class R:
                 returncode = 0
@@ -177,13 +178,15 @@ class TestScopedRunNamesItsScope:
             return R()
 
         monkeypatch.setattr(_sp, "run", fake)
-        outcome = run_command_gate(
-            {"command": "pytest -q {test_files_for_files}"}, ["scripts/alpha.py"]
-        )
+        gate = {"command": "pytest -q {test_files_for_files}"}
+        if batch_size is not None:
+            gate["pytest_batch_size"] = batch_size
+        outcome = run_command_gate(gate, ["scripts/alpha.py"])
 
         assert outcome.outcome == "PASSED"
-        assert len(calls) == 4
-        selected = [arg for call in calls for arg in call if arg.startswith("tests/test_alpha")]
+        assert len(calls) == (1 if batch_size is None else 4)
+        assert {timeout for _, timeout in calls} == ({480} if batch_size is None else {120})
+        selected = [arg for call, _ in calls for arg in call if arg.startswith("tests/test_alpha")]
         assert len(selected) == 14
 
     @pytest.mark.parametrize(
@@ -214,10 +217,23 @@ class TestScopedRunNamesItsScope:
 
         monkeypatch.setattr(_sp, "run", fake)
         outcome = run_command_gate(
-            {"command": "pytest -q {test_files_for_files}"}, ["scripts/alpha.py"]
+            {"command": "pytest -q {test_files_for_files}", "pytest_batch_size": 4},
+            ["scripts/alpha.py"],
         )
 
         assert outcome.outcome == expected_outcome
+
+    @pytest.mark.parametrize("batch_size", [0, -1, True, "four"])
+    def test_invalid_batch_size_cannot_certify_selected_tests(
+        self, tmp_path, monkeypatch, batch_size
+    ):
+        monkeypatch.chdir(_repo_with_one_mapped_test(tmp_path))
+        outcome = run_command_gate(
+            {"command": "pytest -q {test_files_for_files}", "pytest_batch_size": batch_size},
+            ["scripts/alpha.py"],
+        )
+        assert outcome.outcome == "COULD_NOT_RUN"
+        assert "pytest_batch_size" in outcome.detail
 
     @pytest.mark.parametrize("red_tail", [False, True], ids=["green", "red_tail"])
     def test_real_serial_batches_keep_all_counts_and_the_final_verdict(

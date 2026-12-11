@@ -9,6 +9,26 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.18.1] — 2026-12-11
+
+- Diagnose native Codex hook trust after upgrades and provide an explicit review
+  command restricted to generated, source-identical project hooks. Capability v6
+  binds startup authority instead of advisory prompt hooks.
+- Combine Codex usage/activity/counters in one atomic observer with a one-second
+  work budget; preserve strict memory-preflight audit separately. Attribute work
+  to the calling thread instead of charging every active task.
+- Bind MCP session context to its verified execution lease, not an absent or
+  unrelated process environment thread.
+
+- Run scoped pytest in one process by default instead of restarting its worker
+  pool every four modules, preserving test selection and aggregate timeout.
+
+- Reduce Codex hook subprocesses: consolidate task/scope/shell checks in the native
+  adapter, remove three advisory hooks and unused Stop audit writes, and keep
+  optional status/skills/RAG maintenance out of SessionStart.
+- Diagnose missing MCP identity without claiming static bootstrap attestation is
+  live host readiness; require the trusted SessionStart registration in doctor.
+
 ## [1.18.0] — 2026-12-11
 
 - Standard verified workflow: short contracts, optional L2/L3 and signing, local proof of real checks, soft related scope, focused work checks, and compact agent instructions.

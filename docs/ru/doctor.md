@@ -16,6 +16,10 @@
 
 Или через MCP: `tausik_doctor` (без параметров). MCP-вариант возвращает те же данные структурированным объектом.
 
+Статическая проверка Codex подтверждает установку. Для работающего MCP host
+должен доверять текущим hashes hooks и применять `updatedInput`. Exit 0 сам
+по себе этого не доказывает. См. [восстановление identity после обновления](codex-mcp-identity.md).
+
 ## Что проверяется
 
 | Группа | Проверка | Pass-критерий |
@@ -28,7 +32,7 @@
 | **DB** | FTS5 индексы | Все FTS-таблицы присутствуют и query'абельны |
 | **MCP** | Project server | `.claude/mcp/project/server.py` существует |
 | **MCP** | Server can start | `python server.py --probe` возвращает success |
-| **MCP** | Codex MCP authorization | Если профиль Codex установлен, capability v5 объявляет режимы `direct` и `functions.exec`, а digest развёрнутых write-, PostToolUse-, composite-parser-, UserPromptSubmit- и Stop-adapters и точный Python-интерпретатор bootstrap совпадают с manifest. Несовпадение даёт FAIL с ремонтом `python bootstrap/bootstrap.py --ide codex`; неполный транспорт не объявляет enforcement. |
+| **MCP** | Codex MCP authorization | Capability v6 объявляет `direct` и `functions.exec`; digests startup, write, protected PostToolUse и composite-parser, а также точный Python-интерпретатор совпадают с manifest. Неполная или устаревшая установка даёт FAIL с ремонтом `python bootstrap/bootstrap.py --ide codex`. Нативное доверие host после обновления проверяется отдельно. |
 | **Skills** | Deployment | Skills присутствуют в `.claude/skills/` (количество) |
 | **Skills** | Critical skills | core skills `start`, `end`, `task`, `plan`, `checkpoint`, `commit`, `explore`, `review`, `test`, `ship`, `debug` все на месте |
 | **Drift** | Bootstrap freshness | Файлы в `.claude/` соответствуют генераторам в `harness/`/`bootstrap/`. Drift = устаревшая сгенерированная копия. |

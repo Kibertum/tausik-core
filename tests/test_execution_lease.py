@@ -11,10 +11,10 @@ import sys
 import pytest
 
 from execution_lease_package import require_current_task_package, route_allows_package_bypass
+from execution_lease_errors import ExecutionLeaseError
 from project_backend import SQLiteBackend
 from project_service import ProjectService
 from service_execution_lease import (
-    ExecutionLeaseError,
     authorize_mcp_mutation,
     assertion_from_pre_tool_use,
     assertion_from_session_start,

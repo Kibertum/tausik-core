@@ -2,6 +2,20 @@
 
 # TAUSIK 1.18 — A lighter verified workflow
 
+## 1.18.1
+
+- Codex upgrades now have native hook-trust diagnostics and an explicit,
+  source-checked review command. Static installation is not advertised as live
+  MCP readiness. See [identity recovery](codex-mcp-identity.md).
+- Codex hook commands drop from 41 to 23. Startup skips optional maintenance;
+  prompt/Stop advisories and duplicate guards are removed. A bounded atomic
+  observer replaces three competing telemetry writers; strict audit stays intact.
+- Session context uses the actual hook-authorized host identity.
+- Scoped verify starts pytest once for its affected selection, preserving the
+  selected tests and former aggregate timeout. A fixed 14-test startup benchmark
+  measured 37.46 seconds with four invocations versus 2.99 seconds with one;
+  this is not a promised whole-suite speed multiplier.
+
 ## 1.18.0
 
 The default workflow keeps a short task contract, real completion checks and

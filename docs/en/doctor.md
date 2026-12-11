@@ -16,6 +16,11 @@ Some checks only run when the thing they check is installed (the Kilo and OpenCo
 
 Or via MCP: `tausik_doctor` (no parameters). The MCP variant returns the same data as a structured object.
 
+Codex static attestation is installation evidence only. A current-thread warning
+means MCP mutations remain unavailable until the host proves live identity.
+See [Codex MCP identity recovery](codex-mcp-identity.md) for the event trace,
+unsupported-host procedure and CLI fallback. Exit 0 does not certify that route.
+
 ## What It Checks
 
 | Group | Check | Pass criteria |
@@ -28,7 +33,7 @@ Or via MCP: `tausik_doctor` (no parameters). The MCP variant returns the same da
 | **DB** | FTS5 indexes | All FTS tables present and queryable |
 | **MCP** | Project server | `.claude/mcp/project/server.py` exists |
 | **MCP** | Server can start | `python server.py --probe` returns success |
-| **MCP** | Codex MCP authorization | When a Codex profile is installed, capability v5 declares both `direct` and `functions.exec` transport modes; the deployed write, PostToolUse, composite-parser, UserPromptSubmit and Stop digests and exact bootstrap Python interpreter match the manifest. A mismatch is FAIL with `python bootstrap/bootstrap.py --ide codex`; enforcement is not advertised for an incomplete transport. |
+| **MCP** | Codex MCP authorization | Capability v6 declares `direct` and `functions.exec`; startup, write, protected PostToolUse and composite-parser digests plus the exact Python interpreter match the manifest. Missing or stale installation is FAIL with `python bootstrap/bootstrap.py --ide codex`. Native host approval is separate: use [identity recovery](codex-mcp-identity.md) after an update. |
 | **Skills** | Deployment | Skills present in `.claude/skills/` (count) |
 | **Skills** | Critical skills | core skills `start`, `end`, `task`, `plan`, `checkpoint`, `commit`, `explore`, `review`, `test`, `ship`, `debug` all present |
 | **Drift** | Bootstrap freshness | Files in `.claude/` match generators in `harness/`/`bootstrap/`. Drift = stale generated copy. |

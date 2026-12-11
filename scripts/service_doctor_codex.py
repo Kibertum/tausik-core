@@ -144,7 +144,8 @@ def check_codex_mcp_transport(project_dir: str) -> list[tuple[str, str, str]]:
             (
                 "fail",
                 "Codex MCP authorization",
-                "CAPABILITY_MISMATCH: rerun bootstrap --ide codex; hook registrations are stale",
+                "CAPABILITY_MISMATCH: rerun bootstrap --ide codex; hook registrations are stale "
+                "(SessionStart must issue identity with --trusted-host codex)",
             )
         ]
     return [
@@ -156,11 +157,15 @@ def check_codex_mcp_transport(project_dir: str) -> list[tuple[str, str, str]]:
         (
             "warn",
             "Codex current thread authorization",
-            "not verified by doctor; open a fresh Codex thread in this project after bootstrap, "
-            "approve project hooks in the host, then call tausik_session_open through direct "
-            "and functions.exec routes. Project trust alone does not prove hook execution. "
-            "IDENTITY_MISSING means no usable hook-issued identity reached MCP; inspect "
-            "SessionStart and PreToolUse host logs. Do not fabricate correlation or disable leases.",
+            "MCP mutations unavailable until live identity is verified; not verified by doctor. "
+            "Exit 0 certifies installation only. Project trust does not prove hook execution. "
+            "Check this host's SessionStart and PreToolUse logs, tool_name/tool_input, and "
+            "application of hookSpecificOutput.updatedInput; then retry tausik_session_open "
+            "through literal functions.exec and separately through direct MCP if exposed. "
+            "If hooks are not executed or updatedInput is unsupported, use the documented "
+            "CLI fallback (.tausik/tausik.cmd on Windows) from an approved hook-capable host "
+            "or an owner-operated terminal; CLI success does not restore MCP identity. "
+            "See docs/en/codex-mcp-identity.md. Do not fabricate correlation or disable leases.",
         ),
     ]
 

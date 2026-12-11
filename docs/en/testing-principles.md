@@ -78,6 +78,13 @@ integration checks follow changes to shared boundaries; the complete maintained
 suite, including the slow lane, is a release-candidate requirement. A default
 `pytest` run excludes slow tests and must report that exclusion.
 
+Scoped verify starts one pytest process for the complete affected selection by
+default. It does not restart pytest and its worker pool every four test modules.
+The timeout preserves the previous aggregate budget: configured command timeout
+times the former number of four-module batches. Constrained hosts may explicitly
+set the command gate's `pytest_batch_size` to a positive integer to retain bounded
+batches with the configured per-batch timeout. Neither mode drops selected tests.
+
 Do not add a new test solely because a file changed. Existing behavior coverage
 can suffice for a refactor; documentation and cosmetic edits need their relevant
 checks rather than invented unit tests. Remove editorial wording/count pins,

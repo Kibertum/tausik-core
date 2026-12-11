@@ -91,7 +91,7 @@ cd my-project
 # Подключить TAUSIK как Git-подмодуль
 # (Подмодуль — это ссылка на другой Git-репозиторий внутри вашего.
 #  Код TAUSIK остаётся связанным, но отделённым от вашего проекта)
-git clone --branch v1.18.0 --depth 1 https://github.com/Kibertum/tausik-core .tausik-lib
+git clone --branch v1.18.1 --depth 1 https://github.com/Kibertum/tausik-core .tausik-lib
 
 # Запустить bootstrap (одна команда делает всё)
 # Имя проекта определяется автоматически из названия папки
@@ -306,7 +306,7 @@ tausik sync              # tausik/ → БД, файлы побеждают
 
 1. **Перейдите в корень проекта** и подключите TAUSIK как подмодуль:
    ```bash
-   git clone --branch v1.18.0 --depth 1 https://github.com/Kibertum/tausik-core .tausik-lib
+   git clone --branch v1.18.1 --depth 1 https://github.com/Kibertum/tausik-core .tausik-lib
    python .tausik-lib/bootstrap/bootstrap.py --ide cursor --init
    ```
 

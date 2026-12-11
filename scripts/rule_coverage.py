@@ -98,14 +98,14 @@ RULES: tuple[Rule, ...] = (
         "the host's own Write/Edit tool",
         # Two shapes of the same guarantee: the hook on hosts that take hooks,
         # the QG-0 plugin on OpenCode.
-        ("hook:task_gate.py", "plugin:tausik-qg0.js"),
+        ("hook:task_gate.py", "hook:codex_write_gate.py", "plugin:tausik-qg0.js"),
     ),
     Rule(
         "Rule 2 Scope Boundaries",
         "writing outside the task's declared scope_paths",
         NEEDS_INTERCEPTION,
         "the host's own Write/Edit tool and its shell",
-        ("hook:scope_write_gate.py", "hook:bash_write_gate.py"),
+        ("hook:scope_write_gate.py", "hook:bash_write_gate.py", "hook:codex_write_gate.py"),
     ),
     Rule(
         "Rule 10.12 Secret scan",

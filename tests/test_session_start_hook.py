@@ -23,10 +23,11 @@ _SCRIPTS = str(Path(_HOOK_PATH).resolve().parents[1])
 if _SCRIPTS not in sys.path:
     sys.path.insert(0, _SCRIPTS)
 
-from hooks.codex_capability import serialize_hook_argv  # noqa: E402
+from hooks.codex_capability import CAPABILITY_VERSION, serialize_hook_argv  # noqa: E402
 
 
-def test_context_uses_one_compact_state_call_and_stays_bounded(tmp_path, monkeypatch):
+@pytest.mark.parametrize("lightweight", [False, True])
+def test_context_uses_one_compact_state_call_and_stays_bounded(tmp_path, monkeypatch, lightweight):
     monkeypatch.syspath_prepend(str(os.path.dirname(_HOOK_PATH)))
     hook = importlib.import_module("session_start")
     calls = []
@@ -36,11 +37,15 @@ def test_context_uses_one_compact_state_call_and_stays_bounded(tmp_path, monkeyp
         "_run_tausik",
         lambda cmd, args, project_dir: calls.append(args) or '{"tasks_active":1}',
     )
-    monkeypatch.setattr(hook, "_rag_summary", lambda project_dir: "RAG: ready")
+    rag_calls = []
+    monkeypatch.setattr(
+        hook, "_rag_summary", lambda project_dir: rag_calls.append(True) or "RAG: ready"
+    )
 
-    context = hook.build_context(str(tmp_path))
+    context = hook.build_context(str(tmp_path), lightweight=lightweight)
 
-    assert calls == [["status", "--compact"]]
+    assert calls == ([] if lightweight else [["status", "--compact"]])
+    assert rag_calls == ([] if lightweight else [True])
     assert len(context.encode()) <= hook.MAX_CONTEXT_BYTES
     assert "task show <slug> --package" in context
 
@@ -68,7 +73,7 @@ def _install_valid_codex_profile(project_dir: Path) -> tuple[Path, Path]:
     pretool = hooks / "codex_write_gate.py"
     posttool = hooks / "memory_preflight_posttool.py"
     composite = hooks / "codex_composite_mcp.py"
-    prompt = hooks / "user_prompt_submit.py"
+    prompt = hooks / "session_start.py"
     stop = hooks / "can_stop_gate.py"
     shutil.copy2(source_hooks / pretool.name, pretool)
     shutil.copy2(source_hooks / posttool.name, posttool)
@@ -119,7 +124,7 @@ def _install_valid_codex_profile(project_dir: Path) -> tuple[Path, Path]:
                             ],
                         }
                     ],
-                    "UserPromptSubmit": [
+                    "SessionStart": [
                         {
                             "matcher": "",
                             "hooks": [
@@ -167,7 +172,7 @@ def _install_valid_codex_profile(project_dir: Path) -> tuple[Path, Path]:
     (codex / "tausik-capability.json").write_text(
         json.dumps(
             {
-                "capability_version": 5,
+                "capability_version": CAPABILITY_VERSION,
                 "mcp_transport_modes": ["direct", "functions.exec"],
                 "python_executable": "python",
                 "adapters": {
@@ -577,7 +582,7 @@ def test_codex_capability_attestation_rejects_adapter_content_drift(tmp_path):
     ("event", "adapter", "ready"),
     [
         ("Stop", "can_stop_gate.py", True),
-        ("UserPromptSubmit", "user_prompt_submit.py", False),
+        ("SessionStart", "session_start.py", False),
     ],
 )
 def test_codex_capability_validates_authority_hooks_independently_of_stop(

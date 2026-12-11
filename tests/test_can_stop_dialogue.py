@@ -113,7 +113,9 @@ def test_exact_open_tasks_dialogue_allows_repeated_stop_without_creating_task(
     repeated_stop = _run_hook(project, STOP_HOOK, turn)
 
     assert recorded.returncode == 0, recorded.stderr
-    assert row == {"request_kind": "read_only", "decision": None}
+    # Codex has no Stop consumer: prompt submission must not write its ledger.
+    assert row is None
+    assert "Stop audit unavailable" not in recorded.stdout
     assert first_stop.returncode == repeated_stop.returncode == 0
     assert first_stop.stdout == repeated_stop.stdout == ""
     assert service.be._q1("SELECT id FROM tasks LIMIT 1") is None

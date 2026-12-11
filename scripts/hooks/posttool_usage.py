@@ -172,6 +172,8 @@ def _insert_event(
     tokens_output: int | None,
     cost_usd: float | None,
     tool_name: str | None,
+    *,
+    commit: bool = True,
 ) -> None:
     """Single INSERT into usage_events (source='posttool').
 
@@ -197,7 +199,8 @@ def _insert_event(
             tool_name,
         ),
     )
-    conn.commit()
+    if commit:
+        conn.commit()
 
 
 def _record_with_retries(

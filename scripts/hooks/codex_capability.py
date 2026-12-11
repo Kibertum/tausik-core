@@ -8,12 +8,12 @@ import os
 import shlex
 import subprocess
 
-CAPABILITY_VERSION = 5
+CAPABILITY_VERSION = 6
 CODEX_ROLE_CONTRACTS = {
     "composite": ("codex_composite_mcp.py", None, None),
     "write": ("codex_write_gate.py", "PreToolUse", "project"),
     "posttool": ("memory_preflight_posttool.py", "PostToolUse", "project"),
-    "prompt": ("user_prompt_submit.py", "UserPromptSubmit", "trusted-host"),
+    "startup": ("session_start.py", "SessionStart", "trusted-host"),
 }
 CODEX_ADAPTERS_BY_ROLE = {
     role: adapter for role, (adapter, _event, _argument) in CODEX_ROLE_CONTRACTS.items()
@@ -129,7 +129,7 @@ def exact_hook_command(
         None,
     )
     required_argument = security_contract[2] if security_contract is not None else None
-    if required_argument == "trusted-host":
+    if required_argument == "trusted-host" or basename == "session_start.py":
         return tokens[4:] == ["--trusted-host", "codex"]
     if required_argument is None and tokens[4] == "--trusted-host":
         return tokens[5] == "codex"

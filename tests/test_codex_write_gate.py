@@ -27,7 +27,7 @@ if str(HOOKS_DIR) not in sys.path:
 from write_tools import MCP_SHELL_TOOLS, WRITE_TOOLS  # noqa: E402
 
 
-def run_gate(root, event, state="no_task", *, preflight_tool=None):
+def run_gate(root, event, state="no_task", *, preflight_tool=None, windows_launcher=False):
     event = dict(event)
     directory = root / ".tausik"
     directory.mkdir(exist_ok=True)
@@ -106,8 +106,16 @@ def run_gate(root, event, state="no_task", *, preflight_tool=None):
         for k, v in os.environ.items()
         if k not in ("TAUSIK_SKIP_HOOKS", "TAUSIK_HOOK_FAIL_OPEN")
     }
+    argv = [sys.executable, "-X", "utf8", str(_GATE), "--project", str(root)]
+    if windows_launcher:
+        from codex_capability import serialize_hook_argv
+
+        command = serialize_hook_argv(argv, platform="nt")
+    else:
+        command = argv
     return subprocess.run(
-        [sys.executable, "-X", "utf8", str(_GATE), "--project", str(root)],
+        command,
+        shell=windows_launcher,
         input=json.dumps(event),
         text=True,
         capture_output=True,
@@ -118,7 +126,7 @@ def run_gate(root, event, state="no_task", *, preflight_tool=None):
     )
 
 
-@pytest.mark.parametrize("route", ["patch", "powershell_as_bash"])
+@pytest.mark.parametrize("route", ["patch", "powershell_as_bash", "native_write", "mcp_write"])
 @pytest.mark.parametrize("state", ["no_task", "out_of_scope", "allowed"])
 def test_observed_payloads_use_real_task_and_scope_gates(tmp_path, route, state):
     target = "outside.py" if state == "out_of_scope" else "allowed.py"
@@ -127,11 +135,17 @@ def test_observed_payloads_use_real_task_and_scope_gates(tmp_path, route, state)
             "apply_patch",
             f"*** Begin Patch\n*** Add File: {target}\n+VALUE = 1\n*** End Patch",
         )
-    else:
+    elif route == "powershell_as_bash":
         tool, command = "Bash", f"Set-Content -LiteralPath {target} -Value VALUE"
+    else:
+        tool = "Write" if route == "native_write" else "mcp__serena__replace_content"
+        command = None
+    tool_input = (
+        {"command": command} if command is not None else {"file_path": str(tmp_path / target)}
+    )
     result = run_gate(
         tmp_path,
-        {"tool_name": tool, "tool_input": {"command": command}, "cwd": str(tmp_path)},
+        {"tool_name": tool, "tool_input": tool_input, "cwd": str(tmp_path)},
         state,
     )
     assert result.returncode == 0, result.stderr
@@ -139,6 +153,32 @@ def test_observed_payloads_use_real_task_and_scope_gates(tmp_path, route, state)
         assert not result.stdout
     else:
         assert_denied(result)
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        ".tausik/tausik.cmd task done --help",
+        ".tausik/tausik.cmd task start --help",
+        ".tausik/tausik.cmd task update other -h",
+    ],
+)
+def test_cli_help_never_requires_a_task_lease(tmp_path, command):
+    result = run_gate(tmp_path, {"tool_name": "Bash", "tool_input": {"command": command}})
+    assert result.returncode == 0
+    assert not result.stdout
+
+
+def test_help_after_end_of_options_does_not_bypass_task_binding(tmp_path):
+    result = run_gate(
+        tmp_path,
+        {
+            "tool_name": "Bash",
+            "tool_input": {"command": ".tausik/tausik.cmd task log other -- --help"},
+        },
+        "allowed",
+    )
+    assert "TASK_BINDING_MISMATCH" in assert_denied(result)
 
 
 def assert_denied(result):
@@ -268,6 +308,82 @@ def test_trusted_pretool_authorization_is_consumed_once_by_mcp(tmp_path, monkeyp
         )
         with pytest.raises(Exception, match="IDENTITY_MISSING"):
             handle_tool(ProjectService(backend), "tausik_audit_mark", {})
+    finally:
+        backend.close()
+
+
+@pytest.mark.parametrize("transport", ["direct", "functions.exec"])
+@pytest.mark.parametrize(
+    "host_behavior", ["no_hook", "discard_updated_input", "apply_updated_input"]
+)
+def test_host_must_apply_live_hook_rewrite_before_mutation(
+    tmp_path, monkeypatch, transport, host_behavior
+):
+    composite = transport == "functions.exec"
+    tool = "functions.exec" if composite else "mcp__tausik_project__tausik_audit_mark"
+    original = "text(await tools.mcp__tausik_project__tausik_audit_mark({}));" if composite else {}
+    event = {"tool_name": tool, "tool_input": original, "session_id": "thread-a"}
+    if host_behavior == "no_hook":
+        (tmp_path / ".tausik").mkdir()
+        dispatched = original
+    else:
+        result = run_gate(tmp_path, event, "allowed_preflight")
+        dispatched = rewritten_input(result) if host_behavior == "apply_updated_input" else original
+    if composite:
+        from codex_composite_mcp import parse_composite_calls
+
+        authorization = parse_composite_calls(tool, dispatched, accept_authorization=True)[
+            0
+        ].authorization
+    else:
+        authorization = dispatched.get("_tausik_authorization")
+    mcp_dir = _GATE.parents[2] / "harness/claude/mcp/project"
+    monkeypatch.syspath_prepend(str(mcp_dir))
+    from handlers import handle_tool
+
+    backend = SQLiteBackend(str(tmp_path / ".tausik/tausik.db"))
+    try:
+        monkeypatch.setenv("TAUSIK_ENFORCE_EXECUTION_LEASE", "1")
+        svc = ProjectService(backend)
+        before = backend.meta_get("last_audit_at")
+        if host_behavior == "apply_updated_input":
+            assert "Audit marked" in handle_tool(
+                svc, "tausik_audit_mark", {}, authorization=authorization
+            )
+        else:
+            with pytest.raises(Exception, match="IDENTITY_MISSING.*MCP mutations unavailable"):
+                handle_tool(svc, "tausik_audit_mark", {}, authorization=authorization)
+            assert backend.meta_get("last_audit_at") == before
+    finally:
+        backend.close()
+
+
+@pytest.mark.skipif(os.name != "nt", reason="Windows encoded PowerShell launcher")
+def test_windows_launcher_preserves_composite_updated_input(tmp_path):
+    root = tmp_path / "project with spaces"
+    root.mkdir()
+    code = "const result = await tools.mcp__tausik_project__tausik_session_open({}); text(result);"
+    result = run_gate(
+        root,
+        {"tool_name": "functions.exec", "tool_input": code, "session_id": "thread-a"},
+        "allowed_preflight",
+        windows_launcher=True,
+    )
+    from codex_composite_mcp import parse_composite_calls
+
+    call = parse_composite_calls(
+        "functions.exec", rewritten_input(result), accept_authorization=True
+    )[0]
+    backend = SQLiteBackend(str(root / ".tausik/tausik.db"))
+    try:
+        lease = consume_mcp_authorization(
+            ProjectService(backend),
+            route=call.route,
+            arguments=call.arguments,
+            authorization=call.authorization,
+            require_correlation=True,
+        )
+        assert lease["thread_id"] == "thread-a"
     finally:
         backend.close()
 

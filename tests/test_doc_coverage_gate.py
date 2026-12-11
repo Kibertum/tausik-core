@@ -152,7 +152,7 @@ class TestCodexConsumerProjectionIsNotTheFrameworkSourceTree:
         (profile / "tausik-capability.json").write_text(
             json.dumps(
                 {
-                    "capability_version": 5,
+                    "capability_version": gate.CAPABILITY_VERSION,
                     "adapters": adapters,
                 }
             ),

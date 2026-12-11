@@ -407,7 +407,7 @@ def test_trusted_verifier_ratchets_are_literal_and_reviewable():
     )
     assert (
         hashlib.sha256((ROOT / qualification.SCENARIO_HARNESS_PATH).read_bytes()).hexdigest()
-        == "fed922821a5115690c5478ba729639f4ea7a65225cd72be78895a3216cb740dc"
+        == "2725c5af77215398f9a8994d6b5d3863db4dd488a7521d8a644d99695d119f94"
     )
 
 

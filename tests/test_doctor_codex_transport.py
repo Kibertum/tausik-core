@@ -8,14 +8,14 @@ import hashlib
 import pytest
 
 from service_doctor_codex import check_codex_mcp_transport
-from hooks.codex_capability import CODEX_SECURITY_ADAPTERS, serialize_hook_argv
+from hooks.codex_capability import CAPABILITY_VERSION, CODEX_SECURITY_ADAPTERS, serialize_hook_argv
 
 
 def _install(
     root,
     *,
     env: str,
-    capability_version: int = 5,
+    capability_version: int = CAPABILITY_VERSION,
     modes=None,
     adapter_state: str = "valid",
     hook_state: str = "valid",
@@ -111,6 +111,7 @@ def _install(
         }
     )
     for event, name in (
+        ("SessionStart", "session_start.py"),
         ("UserPromptSubmit", "user_prompt_submit.py"),
         ("Stop", "can_stop_gate.py"),
     ):
@@ -119,7 +120,7 @@ def _install(
             if hook_state == "trusted_hook_wrong_suffix"
             else ["--trusted-host", "codex"]
         )
-        document["hooks"][event].append(
+        document["hooks"].setdefault(event, []).append(
             {
                 "matcher": "",
                 "hooks": [
@@ -223,6 +224,34 @@ def test_doctor_fails_when_hook_registration_is_missing(tmp_path):
     rows = check_codex_mcp_transport(str(tmp_path))
     assert [row[0] for row in rows] == ["fail"]
     assert "hook registrations" in rows[0][2]
+
+
+@pytest.mark.parametrize("startup", ["missing", "wrong_host", "project_only"])
+def test_doctor_rejects_installation_without_trusted_session_start(tmp_path, startup):
+    _install(tmp_path, env='TAUSIK_ENFORCE_EXECUTION_LEASE = "1"')
+    path = tmp_path / ".codex" / "hooks.json"
+    document = json.loads(path.read_text(encoding="utf-8"))
+    if startup == "missing":
+        document["hooks"].pop("SessionStart")
+    else:
+        suffix = (
+            ["--trusted-host", "cursor"]
+            if startup == "wrong_host"
+            else ["--project", str(tmp_path)]
+        )
+        document["hooks"]["SessionStart"][0]["hooks"][0]["command"] = serialize_hook_argv(
+            [
+                "python",
+                "-X",
+                "utf8",
+                str(tmp_path / ".codex/scripts/hooks/session_start.py"),
+                *suffix,
+            ]
+        )
+    path.write_text(json.dumps(document), encoding="utf-8")
+    rows = check_codex_mcp_transport(str(tmp_path))
+    assert rows[0][0] == "fail"
+    assert "SessionStart" in rows[0][2]
 
 
 @pytest.mark.parametrize(

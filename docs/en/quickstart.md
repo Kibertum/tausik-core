@@ -91,7 +91,7 @@ If you prefer doing everything by hand:
 # Connect TAUSIK as a Git submodule
 # (A submodule is a reference to another Git repository inside yours —
 #  it keeps TAUSIK's code linked but separate from your project)
-git clone --branch v1.18.0 --depth 1 https://github.com/Kibertum/tausik-core .tausik-lib
+git clone --branch v1.18.1 --depth 1 https://github.com/Kibertum/tausik-core .tausik-lib
 
 # Run bootstrap (one command does everything)
 # Project name is auto-derived from the directory name
@@ -306,7 +306,7 @@ If you already have a project with code and want to add TAUSIK:
 
 1. **Navigate to your project root** and connect TAUSIK as a submodule:
    ```bash
-   git clone --branch v1.18.0 --depth 1 https://github.com/Kibertum/tausik-core .tausik-lib
+   git clone --branch v1.18.1 --depth 1 https://github.com/Kibertum/tausik-core .tausik-lib
    python .tausik-lib/bootstrap/bootstrap.py --ide cursor --init
    ```
 

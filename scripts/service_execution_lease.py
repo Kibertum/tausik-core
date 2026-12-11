@@ -21,7 +21,8 @@ from execution_lease_package import (
     utc as _utc,
 )
 from execution_lease_capability import CAPABILITY_VERSION, schema_compatible as _schema_compatible
-from tausik_utils import ServiceError
+from execution_lease_errors import ExecutionLeaseError as ExecutionLeaseError
+from execution_lease_errors import MISSING_CORRELATION, UNMATCHED_CORRELATION
 from tausik_version import __version__
 
 DEFAULT_TTL_SECONDS = 15 * 60
@@ -29,14 +30,6 @@ ASSERTION_TTL_SECONDS = 30
 AUTHORIZATION_TTL_SECONDS = 15
 _MAINTENANCE_KEY = "execution_lease_maintenance"
 _AUTHORIZATION_ARGUMENT = "_tausik_authorization"
-
-
-class ExecutionLeaseError(ServiceError):
-    """Typed refusal whose code is stable across hook and MCP transports."""
-
-    def __init__(self, code: str, detail: str):
-        self.code = code
-        super().__init__(f"{code}: {detail}")
 
 
 @dataclass(frozen=True)
@@ -462,12 +455,7 @@ def consume_mcp_authorization(
     now: datetime | None = None,
 ) -> dict[str, Any]:
     if require_correlation and (not isinstance(authorization, str) or not authorization):
-        raise ExecutionLeaseError(
-            "IDENTITY_MISSING",
-            "MCP call has no hook-issued correlation. Open a fresh host thread after bootstrap; "
-            "approve project hooks and retry session_open. Check SessionStart/PreToolUse for "
-            "this exact path. Static attestation is not live identity; never forge correlation.",
-        )
+        raise ExecutionLeaseError("IDENTITY_MISSING", MISSING_CORRELATION)
     arguments_identity: Mapping[str, object] = arguments
     if isinstance(authorization, str) and authorization:
         arguments_identity = {
@@ -484,11 +472,7 @@ def consume_mcp_authorization(
     except ValueError as exc:
         raise ExecutionLeaseError("AUTHORIZATION_AMBIGUOUS", str(exc)) from exc
     if row is None:
-        raise ExecutionLeaseError(
-            "IDENTITY_MISSING",
-            "No authorization from this thread's PreToolUse. Check dispatch for this path; "
-            "approve project hooks and open a fresh host thread before retrying session_open.",
-        )
+        raise ExecutionLeaseError("IDENTITY_MISSING", UNMATCHED_CORRELATION)
     lease = svc.be._q1("SELECT * FROM execution_leases WHERE id=?", (row["lease_id"],))
     if lease is None:
         raise ExecutionLeaseError("LEASE_MISSING", "authorization lease disappeared")

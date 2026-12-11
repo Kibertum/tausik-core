@@ -205,14 +205,15 @@ def _rag_summary(project_dir: str) -> str:
     return f"RAG: {chunks} chunks indexed (incremental reindex running in background)."
 
 
-def build_context(project_dir: str) -> str:
+def build_context(project_dir: str, *, lightweight: bool = False) -> str:
     """Gather project state and format it for injection into the session."""
-    tausik_cmd = _tausik_path(project_dir)
-    if not tausik_cmd:
-        return ""
-
-    status = _run_tausik(tausik_cmd, ["status", "--compact"], project_dir)
-    rag = _rag_summary(project_dir)
+    status = rag = ""
+    if not lightweight:
+        tausik_cmd = _tausik_path(project_dir)
+        if not tausik_cmd:
+            return ""
+        status = _run_tausik(tausik_cmd, ["status", "--compact"], project_dir)
+        rag = _rag_summary(project_dir)
 
     parts = ["# TAUSIK Session Contract\n"]
     if status:
@@ -470,8 +471,13 @@ def main() -> int:
         )
         return 0
 
-    _auto_rebuild_skills(project_dir)
-    context = build_context(project_dir)
+    # Codex already receives the project instructions; MCP session_open loads
+    # current state on demand. Startup authority must not depend on maintenance,
+    # a second CLI process or background RAG indexing after each resume.
+    lightweight = args.trusted_host == "codex"
+    if not lightweight:
+        _auto_rebuild_skills(project_dir)
+    context = build_context(project_dir, lightweight=lightweight)
     if session_notice:
         context = f"{session_notice}\n{context}"
     if not context.strip():

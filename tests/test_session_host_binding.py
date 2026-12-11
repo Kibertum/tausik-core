@@ -139,6 +139,27 @@ class TestTheService:
             svc.session_end()
 
 
+def test_session_open_uses_verified_lease_identity_over_process_environment(svc, monkeypatch):
+    monkeypatch.syspath_prepend(os.path.join(_ROOT, "harness", "claude", "mcp", "project"))
+    import handlers_session
+    import update_check
+
+    monkeypatch.setenv("TAUSIK_DISABLE_SESSION_METRICS", "1")
+    monkeypatch.setenv("CODEX_THREAD_ID", "host-B")
+    monkeypatch.setattr(
+        update_check, "session_start_release_check", lambda _svc: {"status": "test"}
+    )
+    svc.session_start("host-A")
+    svc.session_start("host-B")
+    expected = svc.be.session_current("host-A")["id"]
+    svc._authorized_execution_lease = {"thread_id": "host-A", "host_instance": "codex"}
+    result = json.loads(handlers_session._handle_session_open(svc, {"thread_id": "model-supplied"}))
+    assert result["session"]["id"] == expected
+    assert result["host_context"]["host"] == "codex"
+    assert svc.be.session_current("model-supplied") is None
+    assert svc.be.session_current("host-B") is not None
+
+
 class TestTheHooks:
     def test_session_start_hook_opens_the_host_session(self, monkeypatch, tmp_path):
         import session_start as hook
@@ -155,7 +176,7 @@ class TestTheHooks:
             "codex_write_gate.py",
             "memory_preflight_posttool.py",
             "codex_composite_mcp.py",
-            "user_prompt_submit.py",
+            "session_start.py",
             "can_stop_gate.py",
         ):
             shutil.copy2(os.path.join(_ROOT, "scripts", "hooks", script), deployed / script)
@@ -204,7 +225,7 @@ class TestTheHooks:
         monkeypatch.setattr(sys, "stdin", io.StringIO(json.dumps({"session_id": "host"})))
         monkeypatch.setattr(hook, "_open_host_session", lambda *_a, **_k: warning)
         monkeypatch.setattr(hook, "_auto_rebuild_skills", lambda *_a: None)
-        monkeypatch.setattr(hook, "build_context", lambda *_a: "normal project context")
+        monkeypatch.setattr(hook, "build_context", lambda *_a, **_kw: "normal project context")
 
         assert hook.main() == 0
         payload = json.loads(capsys.readouterr().out)

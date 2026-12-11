@@ -10,9 +10,9 @@ TAUSIK встаёт поверх ИИ-агента, которым вы уже �
 
 **Где это стоит.** Поле называет эту дисциплину *harness engineering*: харнесс — это цикл агента, интерфейс инструментов, управление контекстом и механизмы контроля. TAUSIK — не харнесс: цикл и инструменты принадлежат Claude Code, Cursor, Codex и другим. Это слой проверки и контроля поверх них, и его отличие в том, что без доказательства ничто не считается сделанным.
 
-[![v1.18.0](https://img.shields.io/badge/version-v1.18.0-blue.svg)](https://github.com/Kibertum/tausik-core/releases)
+[![v1.18.1](https://img.shields.io/badge/version-v1.18.1-blue.svg)](https://github.com/Kibertum/tausik-core/releases)
 [![optional audit: ed25519](https://img.shields.io/badge/optional%20audit-ed25519-6f42c1.svg)](docs/ru/receipts.md)
-[![15181 tests](https://img.shields.io/badge/tests-15181-brightgreen.svg)](#доказательство-tausik-построен-на-tausik)
+[![15249 tests](https://img.shields.io/badge/tests-15249-brightgreen.svg)](#доказательство-tausik-построен-на-tausik)
 [![recorded coverage 76%](https://img.shields.io/badge/recorded%20coverage-76%25-green.svg)](#доказательство-tausik-построен-на-tausik)
 [![0 dependencies](https://img.shields.io/badge/dependencies-0-brightgreen.svg)](#что-внутри)
 [![License: Apache 2.0](https://img.shields.io/badge/license-Apache%202.0-blue.svg)](LICENSE)
@@ -40,7 +40,7 @@ L2/L3 и подписи необязательны; `strict` выбираетс�
 Нужны Python 3.11+ и git. Явно выберите хост через `--ide claude|cursor|qwen|kilo|opencode|codex` (или `--ide all`). Без флага bootstrap продолжит работу только при однозначном host environment, записанном профиле или единственном каталоге профиля; молчаливого fallback на Claude больше нет. В своём проекте:
 
 ```bash
-git clone --branch v1.18.0 --depth 1 https://github.com/Kibertum/tausik-core .tausik-lib
+git clone --branch v1.18.1 --depth 1 https://github.com/Kibertum/tausik-core .tausik-lib
 python .tausik-lib/bootstrap/bootstrap.py --ide cursor --init
 echo ".tausik/" >> .gitignore
 ```
@@ -167,7 +167,7 @@ Run `tausik verify --task fix-mobile-button` first.
 TAUSIK использует собственные контракты задач, проверки и память проекта. Квалификация релиза фиксирует выполненные проверки; пропуски не выдаются за пройденные тесты.
 
 - **Закрытие требует доказательств.** Done Gate отклоняет отсутствующую, красную, неполную, устаревшую и чужую верификацию.
-- **15181 тестов**; **последний сохранённый замер покрытия строк: 76%** `scripts/` (обновить: `pytest tests/ --cov=scripts --cov-report=json:coverage.json`).
+- **15249 тестов**; **последний сохранённый замер покрытия строк: 76%** `scripts/` (обновить: `pytest tests/ --cov=scripts --cov-report=json:coverage.json`).
 - **0 зависимостей ядра** — стандартная библиотека Python 3.11+; MCP-пакеты живут в изолированном `.tausik/venv/`.
 - **Одна объявленная точка проверки обновлений** — каждая попытка начать сессию отправляет анонимный GET на `api.github.com/repos/Kibertum/tausik-core/releases/latest`; более новая версия блокирует старт. Запрос не содержит имя проекта, путь, пользователя, версию схемы или установленную версию. `"updates": {"check": false}` в `.tausik/config.json` не отправляет запрос и разрешает старт с явным предупреждением о непроверенной версии. Отдельная кэшируемая проверка остаётся не чаще раза в сутки.
 
@@ -179,7 +179,7 @@ TAUSIK conforms to SENAR v1.5 Core, self-declared, as of 2026-09-23. [SENAR](htt
 
 ## Что нового
 
-**[Что изменилось в 1.18 →](docs/ru/whats-new-1.18.md)** · **[Релиз GitHub →](https://github.com/Kibertum/tausik-core/releases/tag/v1.18.0)**. Предыдущий обзор: **[1.12 →](docs/ru/whats-new-1.12.md)**. Раньше: **[1.11 →](docs/ru/whats-new-1.11.md)**, **[1.10 →](docs/ru/whats-new-1.10.md)**, **[1.9 →](docs/ru/whats-new-1.9.md)**. Нашли расхождение документации и поведения? [Заведите issue](https://github.com/Kibertum/tausik-core/issues).
+**[Что изменилось в 1.18 →](docs/ru/whats-new-1.18.md)** · **[Релиз GitHub →](https://github.com/Kibertum/tausik-core/releases/tag/v1.18.1)**. Предыдущий обзор: **[1.12 →](docs/ru/whats-new-1.12.md)**. Раньше: **[1.11 →](docs/ru/whats-new-1.11.md)**, **[1.10 →](docs/ru/whats-new-1.10.md)**, **[1.9 →](docs/ru/whats-new-1.9.md)**. Нашли расхождение документации и поведения? [Заведите issue](https://github.com/Kibertum/tausik-core/issues).
 
 ## Лицензия
 

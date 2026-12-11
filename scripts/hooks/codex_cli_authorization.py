@@ -310,6 +310,9 @@ def _task_start_slug(tokens: list[str]) -> str:
 
 
 def _bindings(tokens: list[str]) -> list[tuple[str, dict[str, object]]]:
+    options = tokens[: tokens.index("--")] if "--" in tokens else tokens
+    if any(token in {"--help", "-h"} for token in options):
+        return [("cli_help", {})]
     bindings: list[tuple[str, dict[str, object]]] = []
     if len(tokens) >= 3 and tokens[0] == "delivery":
         if tokens[1] in {"create", "bind", "observe", "diagnose", "amend"}:

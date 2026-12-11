@@ -47,6 +47,25 @@ CODEX_WRITE_MATCHER = ""
 CODEX_CAPABILITY_VERSION = CAPABILITY_VERSION
 CODEX_CAPABILITY_FILE = "tausik-capability.json"
 
+# The native adapter owns these guards in one process. Advisory subprocesses
+# add launch/trust cost on every call without enforcing a product contract.
+CODEX_REDUNDANT_HOOKS = frozenset(
+    {
+        "task_gate.py",
+        "scope_write_gate.py",
+        "bash_write_gate.py",
+        "tool_choice_nudge.py",
+        "windows_shell_hygiene.py",
+        "tool_output_truncation_nudge.py",
+        "can_stop_gate.py",
+        "keyword_detector.py",
+        "user_prompt_submit.py",
+        "posttool_usage.py",
+        "task_call_counter.py",
+        "activity_event.py",
+    }
+)
+
 #: Ключи, которые Codex мог положить в тот же файл сам и которые не наши. Всё,
 #: кроме `hooks`, переживает перезапись побайтово: генератор владеет одним ключом.
 _OWNED_KEY = "hooks"
@@ -103,6 +122,14 @@ def build_codex_hooks(
         raise ValueError(f"unsupported Codex hook suffix: {suffix}")
 
     hooks = build_hooks_dict(_hook_cmd, governance_profile)
+    for event, entries in hooks.items():
+        for entry in entries:
+            entry["hooks"] = [
+                hook
+                for hook in entry.get("hooks", [])
+                if hook["command"].tausik_script not in CODEX_REDUNDANT_HOOKS
+            ]
+        hooks[event] = [entry for entry in entries if entry["hooks"]]
     for entry in hooks.get("SessionStart", []):
         for hook in entry.get("hooks", []):
             argv = split_hook_command(str(hook.get("command", "")))
@@ -117,15 +144,6 @@ def build_codex_hooks(
                 argv = split_hook_command(str(hook.get("command", "")))
                 if os.path.basename(argv[3]) == script:
                     hook["command"] = _serialized_hook(script, "--trusted-host", "codex")
-    # Completion policy is separate from write authorization. Do not install
-    # hooks that synthesize another user turn from task state or answer prose.
-    for entry in hooks.get("Stop", []):
-        entry["hooks"] = [
-            hook
-            for hook in entry.get("hooks", [])
-            if os.path.basename(split_hook_command(str(hook.get("command", "")))[3])
-            != "keyword_detector.py"
-        ]
     # Live 0.153.4 payloads differ from Claude's canonical Write/PowerShell shapes.
     # Keep shared registrations intact and add one narrowly scoped adapter.
     if governance_profile == "full":
@@ -138,6 +156,18 @@ def build_codex_hooks(
                         "type": "command",
                         "command": _serialized_hook(CODEX_WRITE_ADAPTER, "--project", project),
                         "timeout": 10,
+                    }
+                ],
+            }
+        )
+        hooks["PostToolUse"].append(
+            {
+                "matcher": "",
+                "hooks": [
+                    {
+                        "type": "command",
+                        "command": _serialized_hook("codex_observer.py", "--project", project),
+                        "timeout": 3,
                     }
                 ],
             }
@@ -243,6 +273,10 @@ def scaffold_codex(
         for entries in build_codex_hooks(target_dir, venv_python, governance_profile).values()
     )
     print(f"  Codex hooks: {count} matcher(s) → {os.path.relpath(path, project_dir)}")
+    print(
+        "  Native Codex trust is separate: changed hook hashes need review in the host. "
+        "Use scripts/codex_host_probe.py with the exact host executable to inspect readiness."
+    )
 
     config_path, servers = register_mcp_servers(
         project_dir, target_dir, venv_python, lib_dir, governance_profile
