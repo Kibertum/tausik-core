@@ -4,6 +4,8 @@
 
 <!-- doc-map: reader=user; zone=configuration -->
 
+**1.18 profile boundary:** the trust-tier rules below still govern sensitive configuration keys. Their strict scope/review controls are evaluated under the selected workflow policy. Standard warns on related scope expansion and uses local evidence; selecting an explicit workflow does not fabricate a host lease or verification result.
+
 Implementation: [`scripts/config_trust.py`](../../scripts/config_trust.py).
 SPEC: `sec-config-trust-tiers` (SEC, v1). Task: `l26-config-trust-tiers`.
 

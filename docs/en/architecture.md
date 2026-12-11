@@ -4,6 +4,8 @@
 
 <!-- doc-map: reader=user; zone=core-surface -->
 
+**1.18 runtime policy:** `workflow_policy.py` selects light/standard/strict for the shared service, CLI, MCP, hooks and bootstrap. Standard completion consumes an unsigned state-bound record from `local_verification.py`; `scope_policy.py` separates related-file warnings from protected-path blocks. Signed receipts and external review remain optional facilities, not prerequisites for the default cycle.
+
 **Where it sits.** The field calls this discipline *harness engineering*: a harness is the agent loop, the tool interface, context management and control mechanisms. TAUSIK is not a harness — the loop and the tools belong to Claude Code, Cursor, Codex and the rest. It is the verification and control layer on top of them: what makes it different is that nothing counts as done without evidence.
 
 ## Architecture: CLI -> Service -> Backend
@@ -310,7 +312,7 @@ too long to read" are different defects. Counts are a **lower bound** (AST, neve
 classes sit behind a ratchet baseline in `tausik/gates.json` that may only shrink.
 
 **Post-scope gates** — take the close context and edit the QG-2 report:
-`verify_first` (a fresh signed verify green must exist) and `changelog`. `get_gates_for_trigger` excludes them, so `run_gates` never
+`verify_first` (a matching successful local or explicitly signed verify record must exist) and `changelog`. `get_gates_for_trigger` excludes them, so `run_gates` never
 calls one with the wrong signature.
 
 Stack-scoped gates: `pytest`, `tsc`, `eslint`, `js-test`, `go-vet`, `go-test`, `golangci-lint`,

@@ -1,8 +1,24 @@
 **English** | [Русский](../ru/receipts.md)
 
-# Signed verification receipts
+# Verification records and optional signatures
 
 <!-- doc-map: reader=user; zone=quality -->
+
+## Default in 1.18: a local verification record
+
+Light and standard store an unsigned `tausik-local/v1` verification record in
+the project database. Done requires a matching successful run and AC evidence,
+without a key or manual handle. See [verification](verification.md).
+
+The signed format below is an optional strict/external-audit path. Enable
+`audit.signed_receipts: true` explicitly, initialize the key and run verification.
+An ordinary local record is not a portable signed receipt.
+
+## Optional signed receipt reference
+
+The remaining sections describe the signed format and its export/verification tools.
+Signatures establish integrity relative to a trusted key; they do not protect
+against an actor who controls both the signing key and the runtime.
 
 When `tausik verify` finishes, it writes a small, **ed25519-signed** record of
 what was checked — a *receipt*. The one-line value:

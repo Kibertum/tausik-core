@@ -4,6 +4,8 @@
 
 <!-- doc-map: reader=user; zone=reference -->
 
+**Start with the selected profile:** in light/standard, a missing signing key, L2/L3 reviewer or memory-preflight token is not a normal prerequisite. For stale/missing verification, run `verify --task <slug>` and record AC evidence. For protected-path scope refusal, declare the authorized path or correct the target. TOKEN_MISSING recovery below applies to strict/trusted-host token workflows. [Default cycle](workflow.md).
+
 Machine-readable guide: error → diagnosis → fix.
 
 ## Prompt caching not active

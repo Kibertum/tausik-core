@@ -4,6 +4,11 @@
 
 <!-- doc-map: reader=user; zone=core-surface -->
 
+## Default verification in 1.18
+
+Use `verify --task <slug> --quick` for configured work checks, then `verify --task <slug>` before Done. Light/standard record unsigned local evidence; `task done <slug> --ac-verified` finds the matching final run without a key or copied handle. Signed cohort/receipt commands below are explicit audit/strict workflows. `--scope` labels verification scope; it is not `workflow_profile`. See [verification](verification.md).
+
+
 Verification, gates, reviews, audit. Part of the command reference. Start, and the working set, in [cli.md](cli.md).
 ## Verification
 

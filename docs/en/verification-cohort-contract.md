@@ -4,6 +4,8 @@
 
 <!-- doc-map: reader=agent; zone=quality -->
 
+> **Profile scope (1.18):** this is the optional strict/review/signed-audit reference. Light/standard use real checks and a local verification record, with no mandatory external reviewer or key. These detailed protocols apply only when explicitly selected. See [the default workflow](workflow.md) and [verification](verification.md).
+
 SPEC `verification-cohort-contract` · status draft · task
 `r1112-verification-cohort-contract` → superseded by the implementation tasks
 `r1112-cohort-receipts-and-incremental-rerun`,

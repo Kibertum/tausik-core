@@ -13,7 +13,7 @@ TAUSIK sits on top of the AI coding agent you already use — Claude Code, Curso
 [![v1.18.0](https://img.shields.io/badge/version-v1.18.0-blue.svg)](https://github.com/Kibertum/tausik-core/releases)
 [![optional audit: ed25519](https://img.shields.io/badge/optional%20audit-ed25519-6f42c1.svg)](docs/en/receipts.md)
 [![15181 tests](https://img.shields.io/badge/tests-15181-brightgreen.svg)](#proof-tausik-built-tausik)
-[![coverage 76%](https://img.shields.io/badge/coverage-76%25-green.svg)](#proof-tausik-built-tausik)
+[![recorded coverage 76%](https://img.shields.io/badge/recorded%20coverage-76%25-green.svg)](#proof-tausik-built-tausik)
 [![0 dependencies](https://img.shields.io/badge/dependencies-0-brightgreen.svg)](#whats-inside)
 [![License: Apache 2.0](https://img.shields.io/badge/license-Apache%202.0-blue.svg)](LICENSE)
 [![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-3776AB.svg)](https://python.org)
@@ -40,7 +40,7 @@ Run it yourself after installing: `.tausik/tausik demo`.
 You need Python 3.11+ and git. Choose the host explicitly with `--ide claude|cursor|qwen|kilo|opencode|codex` (or `--ide all`). If you omit it, bootstrap proceeds only when one host environment, recorded profile, or profile directory is unambiguous; it never silently falls back to Claude. In your project:
 
 ```bash
-git submodule add https://github.com/Kibertum/tausik-core .tausik-lib
+git clone --branch v1.18.0 --depth 1 https://github.com/Kibertum/tausik-core .tausik-lib
 python .tausik-lib/bootstrap/bootstrap.py --ide cursor --init
 echo ".tausik/" >> .gitignore
 ```
@@ -84,7 +84,7 @@ The agent opens a session, writes a task with acceptance criteria (the checklist
 |---|---|
 | Says "I'll just refactor this" and edits 30 files | **Blocked.** No code edits until a task is open. |
 | Declares "done" with nothing to show for it | **Blocked.** The task can't close until each acceptance criterion has evidence. |
-| Reports a green build you have to take on faith | **Signed receipt.** The passing result is signed and tied to the exact commit, so it can't be copied from an older run or edited afterwards. |
+| Reports a green build you have to take on faith | **Local verification record.** Done checks the task, current state and actual results. Missing, failed or stale evidence cannot close the task; signatures are optional for audit. |
 | Tries the same broken approach for the third time | **Project memory.** Failed approaches are recorded; the agent sees what didn't work. |
 | Quietly skips the tests | **A separate check step.** Skipping it is visible, not silent. |
 
@@ -104,7 +104,8 @@ Define what "done" means before writing code.
 
 ```
 $ .tausik/tausik task done fix-mobile-button --ac-verified
-BLOCKED (QG-2): no valid verification receipt for HEAD a1b2c3d.
+QG-2: No completed passing verification for this task.
+Run `tausik verify --task fix-add`.
 Run `tausik verify --task fix-mobile-button` first.
 ```
 
@@ -112,9 +113,9 @@ The messages call them QG-0 and QG-2 (quality gates). If a checkpoint can't deci
 
 **What this does not promise.** TAUSIK stops an honest agent from drifting. It is not a sandbox against an agent that deliberately works around it; it makes such attempts visible and recorded instead. It does not promise to save tokens either: the one measurement (in 1.9) found no saving on this pair (the same tasks run with and without the feature being measured) — 198,848 against 195,055 tokens (+1.9%), 326,323 against 292,715 bytes read while exploring (+11.5%), and the code-search tool (`search_code`) was never called. The full list is in **[Known limitations →](docs/en/known-limitations.md)**.
 
-## Signed receipts
+## Verification records and optional signatures
 
-`tausik verify` runs your checks and signs the result with an ed25519 key, tied to the commit. `task done` checks that signature before it closes the task. You can check a receipt offline with `tausik receipt verify <file>`; pass the project's public key (`--pub`) to also prove who issued it.
+`tausik verify` runs configured real checks and stores a local state-bound record. In light/standard, `task done` requires matching successful verification and AC evidence, without a key or copied handle. For signed external-audit artifacts, explicitly enable `audit.signed_receipts: true`. Signed exports can be checked offline with `tausik receipt verify <file>` and a trusted public key (`--pub`).
 
 **[How signed receipts work →](docs/en/receipts.md)**
 
@@ -127,7 +128,7 @@ Those are **suggestions** — text the agent reads and can ignore when it's inco
 ## What's inside
 
 - **Tasks with a lifecycle** — Epic → Story → Task; a task can't start without a definition of done or close without evidence.
-- **Signed receipts** — checkable offline; skill and stack releases are signed too.
+- **Optional signed audit receipts** — offline verification when explicitly enabled. Standard uses local verification records; skill and stack release signatures are separate.
 - **Project memory** — decisions, patterns, conventions and dead ends in a local SQLite database, loaded into every new session.
 - **A shared knowledge base** — one per person, across projects, on your machine only. **[How it differs from project memory →](docs/en/knowledge-store.md)**
 - **Hooks** — no code without a task, a guard on risky shell commands, a one-time ticket for each push, auto-format.
@@ -163,10 +164,10 @@ Hooks run in **Claude Code, Qwen Code and Codex** (Codex runs them only after yo
 
 ## Proof: TAUSIK built TAUSIK
 
-Every feature and fix of TAUSIK went through the same checkpoints that ship in the box.
+TAUSIK uses its own task contracts, checks and project memory. Release qualification records which checks actually ran; skipped checks are not claimed as passed tests.
 
-- **Every task closed with a goal and acceptance criteria**, none without a passing check.
-- **15181 tests**; **76% line coverage** of `scripts/` (refresh with `pytest tests/ --cov=scripts --cov-report=json:coverage.json`).
+- **Completion requires evidence.** The default Done Gate rejects missing, failed, incomplete, stale and cross-task verification.
+- **15181 tests**; **last recorded line coverage: 76%** of `scripts/` (refresh with `pytest tests/ --cov=scripts --cov-report=json:coverage.json`).
 - **0 core dependencies** — Python 3.11+ standard library; MCP packages live in an isolated `.tausik/venv/`.
 - **One disclosed update endpoint** — every session-start attempt sends an anonymous GET to `api.github.com/repos/Kibertum/tausik-core/releases/latest`; a newer release blocks the start. The request contains no project name, path, user, schema or installed version. `"updates": {"check": false}` in `.tausik/config.json` sends no request and allows start with an explicit unverified-version warning. The standalone cached check remains at most daily.
 
@@ -178,7 +179,7 @@ TAUSIK conforms to SENAR v1.5 Core, self-declared, as of 2026-09-23. [SENAR](htt
 
 ## What's new
 
-**[What changed in 1.12 →](docs/en/whats-new-1.12.md)**. Earlier: **[1.11 →](docs/en/whats-new-1.11.md)**, **[1.10 →](docs/en/whats-new-1.10.md)**, **[1.9 →](docs/en/whats-new-1.9.md)**. Found a mismatch between the docs and behavior? [File an issue](https://github.com/Kibertum/tausik-core/issues).
+**[What changed in 1.18 →](docs/en/whats-new-1.18.md)** · **[GitHub release →](https://github.com/Kibertum/tausik-core/releases/tag/v1.18.0)**. Previous: **[1.12 →](docs/en/whats-new-1.12.md)**. Earlier: **[1.11 →](docs/en/whats-new-1.11.md)**, **[1.10 →](docs/en/whats-new-1.10.md)**, **[1.9 →](docs/en/whats-new-1.9.md)**. Found a mismatch between the docs and behavior? [File an issue](https://github.com/Kibertum/tausik-core/issues).
 
 ## License
 

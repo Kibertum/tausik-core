@@ -4,6 +4,10 @@
 
 <!-- doc-map: reader=user; zone=core-surface -->
 
+## Default task cycle in 1.18
+
+Open the session, load the task package, define goal/AC/constraints, start the task, implement and verify. `tausik_task_done` consumes matching local evidence; no key, copied handle or review record is required in light/standard. Work checks use `tausik_verify(trigger="check")`; use final verify before Done. Two-phase memory preflight below is strict-only; identity and protected-action authorization remain active.
+
 ## Protected memory preflight
 
 `tausik_memory_preflight` is a trusted-host-only two-phase RPC. Give it the

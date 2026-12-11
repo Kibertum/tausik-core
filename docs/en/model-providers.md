@@ -4,6 +4,8 @@
 
 <!-- doc-map: reader=user; zone=configuration -->
 
+**1.18 default:** all supported hosts share the standard task contract and local verification record. L2/L3, signatures and two-call memory preflight are optional strict/audit facilities. Related scope deviations warn; protected paths remain guarded. The matrix below describes host capability and trust boundaries; a host capability does not enable every strict policy by default.
+
 TAUSIK is model-agnostic. Skills work with any LLM that supports tool use.
 
 ## Supported Platforms
@@ -113,9 +115,9 @@ severity.
 
 | Contract | Mode | Disk-backed mechanism |
 |----------|------|-----------------------|
-| Protected memory preflight | hard | Trusted Codex `PreToolUse` reserves an exact lease/package/content/action-bound token and `PostToolUse` terminates it; this requires trusted project hooks and does not cover a malicious same-user shell. |
+| Protected memory preflight | hard (strict only) | Trusted Codex `PreToolUse` reserves an exact lease/package/content/action-bound token and `PostToolUse` terminates it; this requires trusted project hooks and does not cover a malicious same-user shell. |
 | QG-0 Context Gate | hard | `tausik_task_start` refuses an incomplete task through MCP and CLI. |
-| QG-2 Implementation Gate / Verify-First | hard | `tausik_task_done` refuses closure without a fresh signed `tausik_verify` receipt. |
+| QG-2 Implementation Gate / Verify-First | hard | `tausik_task_done` requires matching successful verification and AC evidence. Light/standard use a local record; signatures are explicit audit/strict. |
 | Rule 9.2 Session limit | signal | `tausik_task_start` prints advice above the active-time threshold and refuses nothing (1.10). |
 | Rule 1 Task before code | hard | `.codex/hooks.json` wires `task_gate.py` to Codex `PreToolUse` — **only after the user has trusted the project hooks in Codex**; an untrusted profile enforces nothing (measured live). |
 | Rule 2 Scope Boundaries | hard | `.codex/hooks.json` wires `scope_write_gate.py` and `bash_write_gate.py` to Codex `PreToolUse` — **only after the user has trusted the project hooks in Codex**; shell coverage is the declared catalogue, not a claim to interpret every program. |

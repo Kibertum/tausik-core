@@ -4,6 +4,9 @@
 
 <!-- doc-map: reader=user; zone=core-surface -->
 
+> In 1.18, ordinary light/standard verification uses a local record without a key. The `key`, `receipt` and signed HTTP commands below are optional audit/strict tools. See [verification](verification.md).
+
+
 State, stacks, roles, skills, hygiene, constants. Part of the command reference. Start, and the working set, in [cli.md](cli.md).
 ## State in git (state / sync)
 

@@ -8,6 +8,16 @@ Use this procedure for a project that installs TAUSIK in `.tausik-lib`. Run it
 from the project root. Before backup, close Cursor, VSCode, every agent turn,
 and every TAUSIK CLI or MCP process that can write the project database.
 
+## Profile selection when upgrading to 1.18
+
+New projects default to standard. Upgrades preserve explicit settings: an existing
+`governance_profile: full` remains strict unless `workflow_profile` overrides it.
+To select the lighter verified path, merge `"workflow_profile": "standard"` into
+`.tausik/config.json` without replacing the other settings, then rerun bootstrap
+and reload the host. This preserves project history; it does not convert an old
+failure into evidence. Local verification and historical signed receipts remain
+readable. See [configuration](configuration.md) and [verification](verification.md).
+
 ## What an upgrade changes
 
 | Path | Ownership | Upgrade behaviour |

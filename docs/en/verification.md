@@ -1,98 +1,69 @@
-# Adherence verification
-
 **English** | [Русский](../ru/verification.md)
 
-<!-- doc-map: reader=maintainer; zone=quality -->
+# Verify the result before Done
 
-TAUSIK 1.11.8 defines a machine-readable adherence contract before it adds
-Codex enforcement. The baseline is intentionally red: it proves that the
-evaluator rejects missing identity, incomplete context, skipped memory,
-broken continuity and premature completion. A red baseline is not evidence
-that runtime enforcement already exists.
+<!-- doc-map: reader=user; zone=quality -->
 
-The public contract facade lives in `scripts/adherence_contract.py`. Its
-policy, live registry, runtime recorder and evidence evaluator are split across
-the adjacent `adherence_policy.py`, `adherence_registry.py`,
-`adherence_runtime.py` and `adherence_evidence.py` modules. The evaluator hash
-covers all five source files. Frozen policy, event cohorts, manifest and
-baseline evidence live in
-`tests/fixtures/adherence/`. The route registry is generated from the live
-service, CLI, MCP and hook dispatch surfaces; the manifest pins its canonical
-hash so surface drift fails verification.
+TAUSIK 1.18 defaults to `workflow_profile: standard`. Define the task goal,
+acceptance criteria and constraints, implement the change, then run real checks.
+Task closure requires recorded AC evidence and a matching successful final run.
+It does not require L2/L3 reviewers, a signing key or a copied verification handle.
 
-## Frozen thresholds
+## Work checks and final verification
 
-| Metric | Release threshold |
-|---|---:|
-| Valid execution leases | 100% |
-| Complete task packages | 100% |
-| Required continuity events | 100% |
-| Protected memory preflights | 100% |
-| Active dead-end repeats without override | 0 |
-| Premature stops | 0 |
-| Correct hard-ceiling handoff resumes | 100% |
-
-A rate with a zero denominator fails. Zero collected events cannot produce
-release evidence.
-
-## Event and route contract
-
-Events use an allowlist-only schema. They carry opaque hashed identifiers,
-route, boundary, kind, closed result, policy version and sequence. They do not
-carry messages, details, prompts, command bodies or arbitrary prose.
-
-The generated route registry classifies governed service, CLI, MCP and hook
-entry points as `read`, `mutation`, `protected` or `stop`. Read routes use a
-closed exact allowlist; every unknown route fails closed as a mutation. The
-registry names required and conditional obligations. Validation groups events
-by action and requires that action's exact ordered obligations. An unknown
-route, mismatched boundary, missing or extra obligation, cross-action identity,
-duplicate identifier or reordered sequence invalidates the cohort.
-
-Changing the policy or registry requires both a policy-version increment and
-an L3 review. The manifest pins their canonical SHA-256 hashes.
-
-## Two distinct phases
-
-The negative-control phase executes sixteen sentinels: one failing result for
-each metric, one absent event for each event kind, plus duplicated and
-reordered events. Evidence is produced only after every sentinel executes and
-is rejected. A sentinel that is accepted or not executed fails the phase.
-
-The acceptance phase uses events emitted through `AdherenceRecorder`, the
-public producer intended for TAUSIK entry points. The pre-enforcement red
-baseline probes real service, CLI, MCP and hook entry points, rejects failed
-native calls and records an invocation census. It deliberately records zero
-events when current entry points emit none; a census/event mismatch is the red
-result. The frozen red event baseline is a separate deterministic arithmetic
-cohort and does not itself prove probe provenance. Hand-authored events are
-permitted only in isolated contract mutation tests.
-
-Boundary-specific probe adapters derive routes from bound service methods,
-parsed CLI commands, MCP tool names and hook matcher metadata. Each census row
-records the emitted event count and digest. The evidence contract bundle binds
-the frozen census hash. Hook probes use a temporary JSONL sink across the
-subprocess boundary. Acceptance requires every census row to reconcile with
-the corresponding action events; a green arithmetic cohort cannot override
-zero real emissions.
-
-Evidence records the declared base commit and hashes for the evaluator,
-contract bundle, policy, registry and fixture. The base commit identifies the
-starting point; this baseline does not claim that the uncommitted contract
-already exists in that Git tree.
-collected, passed, failed and deselected counts; every metric verdict; and a
-hash of the evidence itself.
-
-## Privacy check
-
-The baseline validates a four-sink canary scanner. The 1.11.8 release gate must
-collect and pass the real database, stdout, stderr and JSON evidence sinks;
-this baseline alone does not prove release-pipeline coverage. All four scanner
-inputs are mandatory. The event schema cannot be extended with free-text
-fields without a policy change.
-
-Run the focused contract suite:
-
-```text
-pytest -q tests/test_adherence_contract.py
+```sh
+tausik verify --task my-feature --quick
+tausik verify --task my-feature
+tausik task log my-feature "AC verified: describe the actual check and result"
+tausik task done my-feature --ac-verified
 ```
+
+Use the quick run for configured fast checks while working. It cannot replace
+final verification. Final verification runs the applicable configured gates for
+the declared task files; a scoped run is not proof of a repository-wide suite.
+Declare relevant tests and inputs in the task contract before verification.
+
+The MCP equivalents are `tausik_verify` (use `trigger: check` for work checks),
+`tausik_task_log` and `tausik_task_done`. CLI and MCP share the same service policy.
+
+## Local record and freshness
+
+The unsigned `tausik-local/v1` record is stored with `verification_runs` in the
+project database. It binds the task, contract, checked state, gate configuration
+and actual outcomes. It survives a fresh CLI process or agent session.
+Done rejects missing, failed, incomplete, stale and cross-task evidence.
+Changing source, relevant tests, declared inputs, AC or check settings requires a
+new final run. A later failed quick check also blocks closure; a successful quick
+check does not discard an unchanged final result.
+
+A skipped gate proves nothing about its subject. Read the execution counts,
+scope and retained log rather than treating an all-skipped run as a green suite.
+An operational or documentation task still needs applicable real checks; declare
+why an unavailable test lane is not applicable instead of inventing test results.
+
+## Scope and next actions
+
+Related scope deviations warn in light/standard. Extend the task with
+`task update my-feature --add-scope-paths path/to/file` or MCP `add_scope_paths`
+and a short `scope_reason`. CI/CD, secrets, installed runtime paths and explicit
+exclusions remain protected. Changing scope can invalidate old verification.
+
+On failure, read the focused error and run the suggested command. Fix the
+underlying problem and repeat the affected check, then final verification.
+Never relabel a failed run or a timeout as a successful check.
+
+## Explicit strict and audit workflows
+
+`workflow_profile: strict` retains the additional contract and historical
+verification-handle/signature route. Existing explicit `governance_profile: full`
+maps to strict until the owner selects another profile. `light` also retains Done.
+The separate legacy `memory-only` footprint does not provide a Done Gate.
+
+Use `audit.signed_receipts: true` when external audit needs a signature. Review is
+optional in the normal flow; explicitly configured critical-zone review remains
+available. See [profiles](configuration.md), [optional signed receipts](receipts.md)
+and [assurance](assurance.md). Local state hashes detect stale work; they do not
+claim resistance to a malicious user who controls the database and runtime.
+
+The [historical adherence baseline](adherence-verification.md) documents the
+frozen 1.11.8 qualification contract separately from this everyday workflow.

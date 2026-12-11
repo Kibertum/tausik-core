@@ -4,6 +4,8 @@
 
 <!-- doc-map: reader=agent; zone=quality -->
 
+> **Область применения (1.18):** это справочник опциональных strict/review/подписанного аудита. В light/standard обязательны реальные проверки и локальная запись; внешний ревьюер и ключ не требуются. Подробные протоколы ниже применяются при явном выборе. См. [обычный цикл](workflow.md) и [верификацию](verification.md).
+
 SPEC `bounded-l3-review-cohort` · status implemented · задача
 `r1115-l3-cohort-contract` → реализация
 `r1115-l3-cohort-receipts` → приёмка

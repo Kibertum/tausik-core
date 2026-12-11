@@ -36,7 +36,7 @@ A gate that refuses names the check, the cause and the remediation command. Read
 before searching: it is written to be sufficient.
 
 - **A close is refused** — [quality and verification](../README.md#quality--verification), and
-  [receipts.md](receipts.md) for what a signed verification run does and does not prove.
+  [receipts.md](receipts.md) for local verification records and optional signed audit. Start with [verification](verification.md).
 - **A hook refuses a write** — [hooks.md](hooks.md), and
   [enforcement-coverage.md](enforcement-coverage.md) for where the enforcement ends.
 - **Something is not guaranteed and you need to know that in advance** —

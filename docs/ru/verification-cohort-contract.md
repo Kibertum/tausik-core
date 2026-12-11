@@ -3,6 +3,8 @@
 [English](../en/verification-cohort-contract.md) | **Русский**
 
 <!-- doc-map: reader=agent; zone=quality -->
+
+> **Область применения (1.18):** это справочник опциональных strict/review/подписанного аудита. В light/standard обязательны реальные проверки и локальная запись; внешний ревьюер и ключ не требуются. Подробные протоколы ниже применяются при явном выборе. См. [обычный цикл](workflow.md) и [верификацию](verification.md).
 <!-- audit-translation-drift: skip -->
 <!-- Причина skip: намеренно сокращённое зеркало — полный контракт с доказательством
      и историей правок ведётся в docs/en/verification-cohort-contract.md; RU несёт

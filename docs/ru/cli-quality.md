@@ -4,6 +4,11 @@
 
 <!-- doc-map: reader=user; zone=core-surface -->
 
+## Обычная верификация в 1.18
+
+Для рабочих проверок используйте `verify --task <slug> --quick`, перед Done — `verify --task <slug>`. Light/standard сохраняют неподписанное локальное доказательство; `task done <slug> --ac-verified` находит актуальный финальный прогон без ключа и ручного handle. Подписанные cohort/receipt-команды ниже относятся к явно выбранному audit/strict. `--scope` обозначает scope проверки, а не `workflow_profile`. См. [верификацию](verification.md).
+
+
 Проверка, шлюзы, ревью и аудит. Часть справочника команд. Начало и рабочий набор — [cli.md](cli.md).
 ## Верификация
 

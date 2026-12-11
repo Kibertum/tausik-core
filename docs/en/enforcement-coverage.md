@@ -2,6 +2,8 @@
 
 <!-- doc-map: reader=agent; zone=quality -->
 
+**Profile boundary (1.18):** this page records hook capability and historical coverage probes. Standard keeps task start, protected-path authorization and evidence-backed Done. Scope checks warn for related files. Memory-preflight token ceremonies and strict scope ACL apply only under strict; configured host hooks still require host trust.
+
 ## 1.11.8 release evidence
 
 Hard-enforcement claims for Codex and Cursor are released only through

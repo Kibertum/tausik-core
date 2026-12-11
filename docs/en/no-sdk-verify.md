@@ -4,6 +4,8 @@
 
 <!-- doc-map: reader=maintainer; zone=quality -->
 
+> **Profile scope (1.18):** this is the optional strict/review/signed-audit reference. Light/standard use real checks and a local verification record, with no mandatory external reviewer or key. These detailed protocols apply only when explicitly selected. See [the default workflow](workflow.md) and [verification](verification.md).
+
 TAUSIK attestation without MCP, hooks, or any SDK. `tausik serve` starts a
 stateless HTTP endpoint; anything that can speak JSON over HTTP — a GPT-based
 agent, a Jenkins job, a bash script — can submit gate results and get back a

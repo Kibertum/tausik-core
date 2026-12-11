@@ -4,6 +4,8 @@
 
 <!-- doc-map: reader=user; zone=configuration -->
 
+**Граница профилей 1.18:** правила доверенных тиров ниже сохраняются для чувствительных настроек. Строгие scope/review-ограничения применяются с учётом выбранного workflow. Standard предупреждает о связанном расширении scope и использует локальные доказательства; выбор профиля не создаёт lease хоста или результат проверки.
+
 Реализация: [`scripts/config_trust.py`](../../scripts/config_trust.py).
 SPEC: `sec-config-trust-tiers` (SEC, v1). Задача: `l26-config-trust-tiers`.
 

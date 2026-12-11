@@ -4,6 +4,8 @@
 
 <!-- doc-map: reader=agent; zone=quality -->
 
+> **Profile scope (1.18):** this is the optional strict/review/signed-audit reference. Light/standard use real checks and a local verification record, with no mandatory external reviewer or key. These detailed protocols apply only when explicitly selected. See [the default workflow](workflow.md) and [verification](verification.md).
+
 Bounded L3 review on a Codex host needs a **mechanically** read-only reviewer
 that can still **read** the repository. A product `red`/`green` must not be
 recorded when the host cannot do that — that burned both defect-repair rounds

@@ -1,43 +1,31 @@
 **English** | [Русский](../ru/start-here-agent.md)
 
-# Start here: you are an agent working through TAUSIK
+# Start here: work through TAUSIK
 
 <!-- doc-map: reader=agent; zone=getting-started -->
 
-You are an AI assistant on a project TAUSIK governs. Your writes are gated, your closes need
-evidence, and your context carries a rules file on every turn. This page is the reading order
-for that situation, and it is short on purpose: everything here is paid for per turn.
+Use the project's instructions and the selected task. In 1.18 standard is the
+default: goal, acceptance criteria, constraints, real checks and project memory.
+Read details when needed; do not load the complete strict contract on every turn.
 
-## The order
+## The useful reading order
 
-1. **[agent-quickstart.md](agent-quickstart.md)** — the cycle as exact calls, with the replies
-   and the refusals you will actually see. Read this before anything else.
-2. **`CLAUDE.md` / `AGENTS.md` in the repository root** — the enforceable rules. They are in
-   your context already; the point of reading them deliberately once is to notice which are
-   hard gates and which are signals.
-3. **[agent-contract.md](agent-contract.md)** — the full contract: QG-2 mechanics with every
-   boundary, estimation in tool calls, Rule 4 and Rule 7, the cap on command output. Load it on
-   demand, not every turn — that is why it is not in the rules file.
-4. **[known-limitations.md](known-limitations.md)** — what is NOT guaranteed. A guard whose
-   blind spot you do not know reads as total, and you will draw wrong conclusions from a green
-   gate.
+1. [Agent quickstart](agent-quickstart.md): connect, open a session and load the task package.
+2. Root `AGENTS.md`, `CLAUDE.md` or `QWEN.md`: local rules and owner permissions.
+3. [Verification](verification.md): work checks, final checks and evidence-backed Done.
+4. [Known limitations](known-limitations.md): what a green result does not guarantee.
 
-## Before you close a task
+The [extended agent contract](agent-contract.md) and review/cohort references are
+for explicit strict or targeted investigation. Standard needs no signing key,
+manual handle, L2/L3 reviewer, detailed estimation or structured-root-cause form.
 
-- The scoped pytest line prints a denominator. `[PASS] pytest` over two files out of 318 is not
-  a statement about the project — [agent-contract.md](agent-contract.md) explains what the
-  narrowed run does and does not cover.
-- Evidence names a test, a run or a review. A check mark on its own is a claim.
-- A defect task needs a structured root cause with a category from the closed list.
+## Before Done
 
-## When you find something while doing something else
+Run the applicable final checks and record how AC were verified. Report their
+actual scope, execution counts, failures and skips. A narrowed pytest run is not
+proof of the full suite. Missing, stale, failed or cross-task evidence refuses Done.
 
-File it, do not start it. Filing is free and the first principle requires it; starting is a
-departure from the plan, and `task start` will say so. After every close, ask the plan before
-choosing — the measurement behind that rule, and why trying harder does not fix it, is in
-[agent-contract.md](agent-contract.md).
-
-## What you can skip
-
-The `user` pages, unless the human asks a question they answer. They explain the framework to
-someone deciding whether to adopt it; you are already inside it.
+Keep decisions and failed approaches that help the next session. Explain related
+scope expansion briefly; protected paths require authorized declared scope.
+Do not silently expand the product goal. Record independent findings, continue
+the authorized work and save a handoff when the session ends.

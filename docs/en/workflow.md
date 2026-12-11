@@ -46,6 +46,10 @@ same policy; host adapters retain task binding and protected-action authorizatio
 
 ## Strict profile reference
 
+<details>
+<summary>Show the explicit strict workflow</summary>
+
+
 The detailed ceremony below describes the explicit strict workflow. Use the
 default cycle above for light and standard.
 
@@ -300,3 +304,5 @@ then continue the requested work. Only explicit project configuration
 `host_context_budget.enforcement="hard"` makes the hard threshold refuse further
 tool work and require a fresh thread. Missing native telemetry is reported as
 unavailable and does not block work. Explicit task call budgets are unchanged.
+
+</details>

@@ -48,6 +48,7 @@ generated from those declarations.
 
 | Page | Reader | Languages |
 |---|---|---|
+| `adherence-verification.md` | maintainer | en, ru |
 | `codex-l3-readonly.md` | agent | en, ru |
 | `cost-telemetry.md` | user | en, ru |
 | `dev-doc-checks.md` | maintainer | en, ru |
@@ -60,7 +61,7 @@ generated from those declarations.
 | `review-cohort-contract.md` | agent | en, ru |
 | `testing-principles.md` | user | en, ru |
 | `verification-cohort-contract.md` | agent | en, ru |
-| `verification.md` | maintainer | en, ru |
+| `verification.md` | user | en, ru |
 | `verify-glossary.md` | user | en, ru |
 
 ## configuration
@@ -168,4 +169,4 @@ generated from those declarations.
 
 - **unpaired** (1): `at-generation-procedure.md`
 
-92 page(s), 91 carried by both languages.
+93 page(s), 92 carried by both languages.

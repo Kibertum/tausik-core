@@ -2,9 +2,9 @@
 
 # TAUSIK Documentation / Документация TAUSIK
 
-TAUSIK is an engineering governance framework for AI coding agents. It forces planning before code, evidence before completion, and preserves project memory across sessions. Read more in the [main README](../README.md).
+TAUSIK is an engineering governance framework for AI coding agents. In 1.18 standard is the default: a short task contract, real final checks and project memory across sessions. Read more in the [main README](../README.md).
 
-**Start here:** [Quick Start](en/quickstart.md) -> [What is SENAR?](en/senar.md) -> [Workflow](en/workflow.md) -> [Skills](en/skills.md) -> then explore topics you need.
+**Start here:** [Quick Start](en/quickstart.md) -> [Workflow](en/workflow.md) -> [Verification](en/verification.md) -> [Skills](en/skills.md) -> then explore topics you need.
 
 ## English
 
@@ -41,6 +41,8 @@ TAUSIK is an engineering governance framework for AI coding agents. It forces pl
 
 | Document | Audience |
 |----------|----------|
+| **[Verification](en/verification.md)** | Default local records, work checks and final Done Gate |
+| **[Verification records](en/receipts.md)** | Local evidence and optional signed audit |
 | **[Verify glossary](en/verify-glossary.md)** | Opt-out vs bypass vs test shim — single terminology |
 | **[Testing principles](en/testing-principles.md)** | When to add tests, scoped pytest, anti-patterns |
 | **[Doctor](en/doctor.md)** | Health-check command — venv + DB + drift + gates |
@@ -144,6 +146,8 @@ These are agent-facing specifications consumed by AI assistants — not user-fac
 
 | Документ | Для кого |
 |----------|----------|
+| **[Верификация](ru/verification.md)** | Локальные записи, рабочие проверки и финальный Done Gate |
+| **[Записи проверок](ru/receipts.md)** | Локальные доказательства и опциональный подписанный аудит |
 | **[Глоссарий verify](ru/verify-glossary.md)** | Opt-out, bypass и тестовый shim — единая терминология |
 | **[Принципы тестирования](ru/testing-principles.md)** | Когда писать тесты, scoped pytest, анти-паттерны |
 | **[Doctor](ru/doctor.md)** | Health-check: venv + DB + drift + gates |

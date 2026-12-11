@@ -4,6 +4,8 @@
 
 <!-- doc-map: reader=user; zone=core-surface -->
 
+**1.18 default skills:** start, plan, task, ship and end use short procedures: recover the selected task, define goal/AC/constraints, implement, verify and preserve useful history. Extra planning/review/metrics ceremonies live in each skill's `strict.md` and are read only for explicit strict. A small task can use a two-line contract. [Workflow](workflow.md).
+
 Skills are intent-based instructions that define agent behaviour. You don't memorize names or syntax — you write what you want, and the agent picks the right skill. Slash-prefix (`/plan`, `/ship`) explicitly invokes one.
 
 After bootstrap, **14 core skills** ship with TAUSIK from `harness/skills/`. The official store contains only `docs`, `excel`, and `pdf`. Install one only when needed with `tausik skill install <name>` so unused instructions add no prompt cost. **Map of repo skills:** [Skill ecosystem (one page)](skill-ecosystem.md).

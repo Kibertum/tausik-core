@@ -4,6 +4,8 @@
 
 <!-- doc-map: reader=user; zone=core-surface -->
 
+> **Profile scope (1.18):** this is the optional strict/review/signed-audit reference. Light/standard use real checks and a local verification record, with no mandatory external reviewer or key. These detailed protocols apply only when explicitly selected. See [the default workflow](workflow.md) and [verification](verification.md).
+
 TAUSIK derives review depth from residual uncertainty after available evidence,
 not from a technology name, file extension, role, or gate name. The canonical
 review dispatcher turns this decision into the route consumed by task packages,
@@ -56,12 +58,11 @@ residual gaps, depth, deterministic reasons, and any hard floor.
 
 ## Review execution
 
-Task closure does not call another agent by default in 1.11.8. Signed
-verification, QG-2 evidence and the applicable deterministic gates remain
-mandatory. A project that wants separation-of-duties review can opt in with
-`review.external_agents: true`; only then does the closure gate require the
-L1/L2/L3 route described below. Review records and cohort tooling remain
-available when the gate is not enabled.
+In 1.18, light/standard do not call another agent by default. QG-2 evidence
+and applicable real checks remain required. Strict enables the routed review
+contract below; a standard project can explicitly opt in with
+`review.external_agents: true`. Signatures are controlled separately by
+`audit.signed_receipts`. Review records and cohort tools remain available.
 
 The task package includes `review_route` and its missing inputs. L1 runs the
 selected profile checklists and deterministic gates with zero reviewer calls.

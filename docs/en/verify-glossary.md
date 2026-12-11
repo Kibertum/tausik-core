@@ -4,6 +4,8 @@
 
 <!-- doc-map: reader=user; zone=quality -->
 
+**1.18 terminology:** a local verification record is unsigned and state-bound; a signed receipt is an optional audit artifact. Default light/standard completion uses the local record, without a manual handle or reviewer record. Legacy cache/redemption and signed-receipt examples below remain strict references. [Current verification](verification.md).
+
 Single source of truth for words that recur in CLI, MCP, hooks, and tests. Use these terms consistently in docs and agent instructions.
 
 ## Core terms

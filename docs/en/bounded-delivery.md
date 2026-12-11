@@ -4,10 +4,12 @@
 
 <!-- doc-map: reader=agent; zone=sessions -->
 
+**1.18 selection:** explicit delivery packages retain their cumulative budgets in every profile. Standard does not infer a package from equal scope or overlapping files: only explicit/inherited task membership binds it. The overlap-inference behavior described in the legacy reference below is strict-only. A budget is not verification evidence or review approval.
+
 One delivery package owns one stable candidate UUID, its original goal, scope,
 AC, plan, call budget, deadline and immutable review/verify/failure limits.
 It is an additional stop condition, never a lease, review approval or proof.
-Existing identity, L3, verification freshness and closure gates still apply.
+Existing identity, verification freshness and closure gates still apply; L3 applies only on the explicit strict review route.
 
 Create a fully specified task and start it through the ordinary workflow first:
 

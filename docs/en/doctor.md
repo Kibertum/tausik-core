@@ -127,3 +127,14 @@ indistinguishable from silence.
 Tests are excluded: they carry their own declared baseline under
 `ascii_identifiers` in `tausik/gates.json`, with the reason recorded next to the
 number.
+
+## Large named Python environments in 1.18
+
+The identifier-style diagnostic can traverse named environments such as
+`.venv-audio` and parse their dependency sources. On large ML workspaces this
+can make doctor take minutes even after MCP and environment checks passed.
+Keep the timeout and diagnostic output; a timeout is not a successful doctor
+result. A separate bounded retry may complete. This is a scanner performance
+limitation, not proof that bootstrap or the MCP server failed. Do not remove
+project environments or disable completion checks to make the diagnostic green.
+

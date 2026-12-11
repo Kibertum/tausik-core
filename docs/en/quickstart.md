@@ -4,6 +4,8 @@
 
 <!-- doc-map: reader=user; zone=getting-started -->
 
+In 1.18, new projects use `standard`: a short goal/AC/constraints contract, real final checks and project memory. No mandatory L2/L3 review or signing key. Existing explicit `full` projects keep strict until they choose another profile. [How verification works](verification.md).
+
 TAUSIK — **T**ask **A**gent **U**nified **S**upervision, **I**nspection & **K**nowledge.
 
 Step-by-step guide: from zero to your first task with an AI agent.
@@ -89,7 +91,7 @@ If you prefer doing everything by hand:
 # Connect TAUSIK as a Git submodule
 # (A submodule is a reference to another Git repository inside yours —
 #  it keeps TAUSIK's code linked but separate from your project)
-git submodule add https://github.com/Kibertum/tausik-core .tausik-lib
+git clone --branch v1.18.0 --depth 1 https://github.com/Kibertum/tausik-core .tausik-lib
 
 # Run bootstrap (one command does everything)
 # Project name is auto-derived from the directory name
@@ -304,7 +306,7 @@ If you already have a project with code and want to add TAUSIK:
 
 1. **Navigate to your project root** and connect TAUSIK as a submodule:
    ```bash
-   git submodule add https://github.com/Kibertum/tausik-core .tausik-lib
+   git clone --branch v1.18.0 --depth 1 https://github.com/Kibertum/tausik-core .tausik-lib
    python .tausik-lib/bootstrap/bootstrap.py --ide cursor --init
    ```
 

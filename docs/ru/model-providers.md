@@ -4,6 +4,8 @@
 
 <!-- doc-map: reader=user; zone=configuration -->
 
+**По умолчанию в 1.18:** все поддерживаемые хосты используют стандартный контракт задачи и локальную запись верификации. L2/L3, подписи и двухфазный memory preflight относятся к явно выбранным strict/audit. Связанный выход за scope вызывает предупреждение; защищённые пути остаются под контролем. Матрица ниже описывает возможности и границы доверия хоста, а не включение всех строгих правил по умолчанию.
+
 TAUSIK не привязан к конкретной модели. Skills работают с любой LLM, поддерживающей tool use.
 
 ## Поддерживаемые платформы
@@ -114,9 +116,9 @@ advisory-политика является блокировкой: наприм�
 
 | Контракт | Режим | Механизм на диске |
 |----------|-------|-------------------|
-| Protected memory preflight | hard | Codex `PreToolUse` резервирует точный токен lease/package/content/action, а `PostToolUse` завершает его, только если пользователь доверил project hooks; механизм не покрывает вредоносный shell того же пользователя. |
+| Protected memory preflight | hard (strict only) | Codex `PreToolUse` резервирует точный токен lease/package/content/action, а `PostToolUse` завершает его, только если пользователь доверил project hooks; механизм не покрывает вредоносный shell того же пользователя. |
 | QG-0 Context Gate | hard | `tausik_task_start` отклоняет неполную задачу через MCP и CLI. |
-| QG-2 Implementation Gate / Verify-First | hard | `tausik_task_done` отказывает в закрытии без свежей подписанной квитанции `tausik_verify`. |
+| QG-2 Implementation Gate / Verify-First | hard | `tausik_task_done` требует актуального успешного прогона и доказательств по AC. Light/standard используют локальную запись; подписи относятся к явно выбранному audit/strict. |
 | Rule 9.2 Session limit | signal | `tausik_task_start` печатает совет выше порога active-time и не отказывает (1.10). |
 | Rule 1 Task before code | hard | `.codex/hooks.json` подключает `task_gate.py` к Codex `PreToolUse` — **только после того, как пользователь доверил хуки проекта в Codex**; недоверенный профиль не принуждает ничего (замерено живьём). |
 | Rule 2 Scope Boundaries | hard | `.codex/hooks.json` подключает `scope_write_gate.py` и `bash_write_gate.py` к Codex `PreToolUse` — **только после того, как пользователь доверил хуки проекта в Codex**; покрытие shell — объявленный каталог, а не обещание истолковать любую программу. |

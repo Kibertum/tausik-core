@@ -4,6 +4,8 @@
 
 <!-- doc-map: reader=user; zone=getting-started -->
 
+**1.18 profiles:** the standard workflow keeps task intent, real completion checks and project memory. The complete SENAR rule-to-gate mapping below is the explicit strict reference. Negative-scenario templates, rollback fields, planning tiers and external review are not universal standard start/close requirements. See [workflow](workflow.md).
+
 SENAR (Supervised Engineering & Normative AI Regulation) is an open engineering standard that defines how AI agents should work on software projects. Think of it as a building code for AI-assisted development — a set of rules that make the agent's work predictable, verifiable, and safe.
 
 **Full specification:** [senar.tech](https://senar.tech) | [GitHub](https://github.com/Kibertum/SENAR)

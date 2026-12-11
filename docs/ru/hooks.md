@@ -4,6 +4,8 @@
 
 <!-- doc-map: reader=user; zone=core-surface -->
 
+**Политика 1.18:** в light/standard связанные необъявленные исходники и тесты вызывают предупреждение; CI/CD, секреты, установленные пути runtime и явные запреты блокируются. В strict сохраняется жёсткий scope ACL. Двухфазный memory preflight и его служебный аудит относятся к strict. Identity задачи и авторизация защищённых действий сохраняются в поддерживаемых доверенных хостах.
+
 TAUSIK использует хуки Claude Code для автоматического контроля качества. Хуки перехватывают действия агента **до** и **после** выполнения — это шлюзы, не инструкции. **25 Python-хуков + 1 shell `pre-commit`** идут с TAUSIK — всего 26 шлюзов (1.14.0 добавил warn-only `windows_shell_hygiene.py`).
 
 ## Что такое хуки
@@ -17,7 +19,7 @@ TAUSIK использует хуки Claude Code для автоматическ
 | Хук | Когда | Что делает |
 |------|-------|-----------|
 | `task_gate.py` | Перед каждым пишущим инструментом — Write/Edit/MultiEdit/NotebookEdit и MCP-редакторами из `hooks/write_tools.py` (serena, windows-mcp; PR #5) | Блокирует изменения файлов, если нет активной задачи (SENAR Rule 9.1) |
-| `scope_write_gate.py` | Перед каждым пишущим инструментом — Write/Edit/MultiEdit/NotebookEdit и MCP-редакторами из `hooks/write_tools.py` (serena, windows-mcp; PR #5) | Scope-ACL (SENAR Rule 2, Walko-паттерн): блокирует запись вне объединения объявленных `scope_paths` активных задач. Именно этот вердикт переиспользует `bash_write_gate` для оболочечных записей. Консервативно: хоть одна активная задача без `scope_paths` → доступ открыт (legacy, необъявленное = без ограничений); цель вне корня проекта → открыт; pre-v30 БД или любая ошибка БД → ОТКАЗ, кроме `TAUSIK_HOOK_FAIL_OPEN=1` (умолчание перевёрнуто в 1.9). |
+| `scope_write_gate.py` | Перед поддерживаемыми write tools | Light/standard предупреждают о связанных необъявленных файлах; CI/CD, секреты, установленные пути runtime и явные запреты блокируются. Strict применяет жёсткий ACL объявленного scope. |
 | `memory_pretool_block.py` | Перед каждым пишущим инструментом — Write/Edit/MultiEdit/NotebookEdit и MCP-редакторами из `hooks/write_tools.py` (serena, windows-mcp; PR #5) **и каждым shell-инструментом (Bash, PowerShell, `mcp__windows-mcp__PowerShell`)** | Слой 2 memory-route: блокирует запись в любой чужой memory-сток из `scripts/memory_sinks.py` (`~/.claude/**/memory/`, `.cursor/rules/`, `.github/copilot-instructions.md`, `.aider*`, …) и перенаправляет на `memory add`. Оболочки в matcher, потому что heredoc и `Set-Content` пишут ровно то, что запрещает Write. Обход: `confirm: cross-project` в промпте или `gates.memory_route.allow` в конфиге. |
 | `secret_scan.py` (v1.4) | Перед каждым пишущим инструментом — Write/Edit/MultiEdit/NotebookEdit и MCP-редакторами из `hooks/write_tools.py` (serena, windows-mcp; PR #5) **и каждым shell-инструментом (Bash, PowerShell, `mcp__windows-mcp__PowerShell`)** | Сканирует `tool_input` на типичные секреты (AWS/GitHub/Slack/Stripe/OpenAI/Anthropic токены, JWT, блоки приватного ключа, generic `password`/`api_key`). По умолчанию warning; `TAUSIK_SECRET_SCAN_STRICT=1` — блокировка. (SENAR Rule 10.12). Shell-инструменты входят в matcher: heredoc или `Set-Content -Value 'AKIA…'` несёт тот же секрет. |
 | `bash_firewall.py` | Перед Bash **и PowerShell** | Блокирует опасные команды (`rm -rf /`, `Remove-Item -Recurse C:\`, DROP TABLE, `Format-Volume`, force push, …). Диалект выбирается по `tool_name`: POSIX-лексер не умеет читать PowerShell, где `\` — обычный символ пути, а не экранирование. |

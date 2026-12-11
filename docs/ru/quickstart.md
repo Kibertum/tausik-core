@@ -4,6 +4,8 @@
 
 <!-- doc-map: reader=user; zone=getting-started -->
 
+В 1.18 новые проекты используют `standard`: короткий контракт «цель, AC, ограничения», реальные финальные проверки и память проекта. Обязательных L2/L3 и ключа подписи нет. Старый явный `full` сохраняет strict до выбора другого профиля. [Как работает верификация](verification.md).
+
 TAUSIK — **Т**ехнический **А**гент **У**нифицированного **С**опровождения, **И**нспекции и **К**онтроля.
 
 Пошаговая инструкция: от нуля до первой задачи с ИИ-агентом.
@@ -89,7 +91,7 @@ cd my-project
 # Подключить TAUSIK как Git-подмодуль
 # (Подмодуль — это ссылка на другой Git-репозиторий внутри вашего.
 #  Код TAUSIK остаётся связанным, но отделённым от вашего проекта)
-git submodule add https://github.com/Kibertum/tausik-core .tausik-lib
+git clone --branch v1.18.0 --depth 1 https://github.com/Kibertum/tausik-core .tausik-lib
 
 # Запустить bootstrap (одна команда делает всё)
 # Имя проекта определяется автоматически из названия папки
@@ -304,7 +306,7 @@ tausik sync              # tausik/ → БД, файлы побеждают
 
 1. **Перейдите в корень проекта** и подключите TAUSIK как подмодуль:
    ```bash
-   git submodule add https://github.com/Kibertum/tausik-core .tausik-lib
+   git clone --branch v1.18.0 --depth 1 https://github.com/Kibertum/tausik-core .tausik-lib
    python .tausik-lib/bootstrap/bootstrap.py --ide cursor --init
    ```
 

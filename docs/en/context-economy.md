@@ -4,6 +4,8 @@
 
 <!-- doc-map: reader=maintainer; zone=reference -->
 
+**Measurement boundary:** the dated 1.11 measurements below are historical, not a new 1.18 benchmark. Strict retains the detailed package declarations. In 1.18 light/standard need goal/AC/constraints; optional memory is trimmed to fit, and remaining package overflow is advisory. Explicit delivery budgets still apply.
+
 TAUSIK now separates a small invariant contract from task-specific context.
 New projects use `context_tier: minimal`; existing rules files remain untouched
 until their owner regenerates or edits them.
@@ -71,7 +73,7 @@ Persisted inline content remains readable if relevance retrieval is unavailable.
 Stored metadata, byte count and fingerprint are revalidated on load.
 Superseded decisions are excluded. Only complex rows marked by migration as
 legacy receive compatibility defaults on their next governed start or resume;
-new complex tasks must declare scope, rollback, assurance and call budget.
+new strict complex tasks must declare scope, rollback, assurance and call budget.
 
 Codex native `turn_context` records observed in this environment expose no
 tool-schema field or explicit `tools_deferred` signal. Tool-schema deferral is
