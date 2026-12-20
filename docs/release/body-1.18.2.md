@@ -1,13 +1,11 @@
 # TAUSIK 1.18.2
 
-- MCP clients receive error results for undeclared arguments and handler
-  exceptions. Ordinary Done Gate refusals retain their structured task result.
-- Compact tool catalogs accept JSON booleans and fall back to the full catalog
-  with a bounded stderr diagnostic when the setting is invalid.
-- Tool access policy and verification receipts are unchanged.
+- Return MCP tool errors for invalid arguments and handler exceptions. Ordinary Done Gate refusals retain their structured result.
+- Validate the Compact catalog flag as a JSON boolean and use SHA-256 for running-source fingerprints.
+- Shorten Compact tool descriptions and bound ordinary MCP list, task and code-search results. Affected calls accept `verbose: true`. Set `mcp.compact_tool_results` to JSON `false` for legacy output.
+- Attach up to three verified code excerpts at first task activation when the existing index is current. Set `mcp.auto_code_context` to JSON `false` to opt out.
+- Preserve LF for Windows checkouts of byte-checked verifier files and fixtures.
 
-- Use SHA-256 to fingerprint running MCP source files.
-- Compact MCP descriptions are shorter. Full descriptions remain available on demand.
-- The first activation of a code task can include up to three verified excerpts from the existing code index. Set `mcp.auto_code_context` to `false` to opt out.
+The matched Codex pilot measured about 10% less aggregate input. It did not establish savings in billed tokens.
 
 Release notes: [English](https://github.com/Kibertum/tausik-core/blob/v1.18.2/docs/en/whats-new-1.18.md) · [Русский](https://github.com/Kibertum/tausik-core/blob/v1.18.2/docs/ru/whats-new-1.18.md).
