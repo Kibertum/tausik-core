@@ -2,6 +2,17 @@
 # must not rewrite those JSON bodies or the frozen release-gate hashes drift.
 tests/fixtures/adherence/** text eol=lf
 
+# The evaluator, frozen release gate and trusted scenario inputs have literal
+# byte hashes. Preserve their committed bytes on Windows checkouts as well.
+scripts/adherence_contract.py text eol=lf
+scripts/adherence_evidence.py text eol=lf
+scripts/adherence_policy.py text eol=lf
+scripts/adherence_registry.py text eol=lf
+scripts/adherence_release.py text eol=lf
+scripts/adherence_runtime.py text eol=lf
+tests/fixtures/codex_upgrade_matrix_v1.json text eol=lf
+tests/test_codex_upgrade_matrix.py text eol=lf
+
 # The RENAR derived tree is generated with LF newlines (renar_export.write_tree
 # uses newline="\n"). Pin it to LF on checkout so `tausik renar export --check`
 # does not see false CRLF drift on Windows clones (core.autocrlf=true).
