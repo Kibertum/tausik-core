@@ -399,7 +399,7 @@ class TestTagIsUnreachableUntilExactCandidateCIIsGreen:
         ordered = (
             "git push github",
             "gh workflow run release-qualification.yml",
-            "approve the release-qualification environment",
+            "wait for protection checks and successful qualification on that exact run",
             "gh run download <run-id> -n release-qualification-v2-attestation -D dist",
             "tausik publish ci-check",
         )
