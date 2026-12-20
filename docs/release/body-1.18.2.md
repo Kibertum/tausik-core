@@ -6,4 +6,6 @@
   with a bounded stderr diagnostic when the setting is invalid.
 - Tool access policy and verification receipts are unchanged.
 
+- Use SHA-256 to fingerprint running MCP source files.
+
 Release notes: [English](https://github.com/Kibertum/tausik-core/blob/v1.18.2/docs/en/whats-new-1.18.md) · [Русский](https://github.com/Kibertum/tausik-core/blob/v1.18.2/docs/ru/whats-new-1.18.md).

@@ -13,6 +13,8 @@
 - Tool names, access checks and the ability to call tools are independent of
   compact catalog presentation.
 
+- Use SHA-256 for the in-memory fingerprint of running MCP source files.
+
 ## 1.18.1
 
 - Codex upgrades now have native hook-trust diagnostics and an explicit,

@@ -15,6 +15,8 @@ This project adheres to [Semantic Versioning](https://semver.org/).
   flag as a JSON boolean. Invalid configuration falls back to the full catalog
   with a bounded diagnostic.
 
+- Use SHA-256 for the in-memory fingerprint of running MCP source files.
+
 ## [1.18.1] — 2026-12-11
 
 - Diagnose native Codex hook trust after upgrades and provide an explicit review

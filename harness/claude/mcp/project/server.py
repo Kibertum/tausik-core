@@ -187,7 +187,7 @@ def main():
     import self_check  # noqa: F401
 
     server = Server("tausik-project")
-    from tenancy import ServiceRegistry
+    from tenancy import ProjectUnresolved, ServiceRegistry
 
     registry = ServiceRegistry(args.project, _get_service)
     # The listing needs A service to read the active task's scope ACL from. Pinned, that is
@@ -282,9 +282,14 @@ def main():
             reject_unknown_arguments(TOOLS, name, arguments)
         except ValueError as e:
             raise ValueError(_error_reply(TOOLS, name, e)) from None
-        # The SDK turns routing failures into MCP error results too.
-        project_dir = registry.resolve()
-        call_svc = registry.service(project_dir)
+        try:
+            project_dir = registry.resolve()
+            call_svc = registry.service(project_dir)
+        except ProjectUnresolved as e:
+            # NOT a traceback and NOT a crash: the server is healthy, the request simply has
+            # no project. The agent gets the two ways out, which is the difference between an
+            # error it can act on and one it reports to a human.
+            return [TextContent(type="text", text=str(e))]
 
         def _run_tool():
             with registry.call_context(project_dir):

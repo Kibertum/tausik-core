@@ -46,7 +46,7 @@ _SKIP_DIRS = frozenset({"__pycache__", ".git"})
 
 
 def snapshot(root: str) -> dict[str, str]:
-    """`relative path → sha1` for every Python file under `root`, recursively."""
+    """`relative path → sha256` for every Python file under `root`, recursively."""
     out: dict[str, str] = {}
     root = os.path.abspath(root)
     for dirpath, dirnames, filenames in os.walk(root):
@@ -57,9 +57,7 @@ def snapshot(root: str) -> dict[str, str]:
             path = os.path.join(dirpath, name)
             try:
                 with open(path, "rb") as fh:
-                    digest = hashlib.sha1(
-                        fh.read()
-                    ).hexdigest()  # ruff-not-enabled: S324 — identity, not security
+                    digest = hashlib.sha256(fh.read()).hexdigest()
             except OSError:
                 continue  # vanished between listing and reading: reported by the next take
             out[os.path.relpath(path, root).replace(os.sep, "/")] = digest
