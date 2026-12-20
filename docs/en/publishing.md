@@ -40,9 +40,11 @@ workflow revisions are not modified.
 
 | Line | What it is | What lives there |
 |---|---|---|
-| `origin` — GitLab | The development line | The full history: branches, waves, the project's own accounting. Every push goes here and every push builds CI (fast lane in stage `test`, full lane in `test-full`). |
+| `origin` — GitLab | The development line | The full history: branches, waves, the project's own accounting. |
 | `github` — GitHub | The release mirror | Releases only, as FLATTENED snapshots. Measured in #189: 16 commits against 405 on `origin/main`. The two lines share no history — `git merge-base` is empty and the roots differ. |
 | `tausik/site` — GitLab | The tausik.tech site | A separate repository (VitePress, build, nginx, the site's own CI). Neither core nor the public line carries a trace of it — measured over both trees in session #255 at zero, and `tests/test_site_lives_elsewhere.py` holds the zero (decision #368). A link to tausik.tech in the README is a pointer to the site, not a trace of it. |
+
+CI/CD for TAUSIK core runs in GitHub Actions.
 
 One practical rule follows, worth remembering verbatim: **`git push github
 v1-9-wave` is not a synchronisation — it carries 431 commits of the private
@@ -58,8 +60,7 @@ to GitHub" means: the snapshot's content equals the filtered tree of the tag,
 byte for byte, and a machine checks that equality, not a memory.
 
 1. The release is assembled and closed on the development line (GitLab); the
-   full lane is green by the CI procedure (`.gitlab-ci.yml`: clone,
-   `bootstrap --no-detect --ide all`, `pytest -m ''`).
+   exact filtered release tree is qualified by GitHub Actions in step 5.
 2. The snapshot is built and verified by code — `scripts/publication_snapshot.py`,
    the `tausik publish` command:
 
@@ -136,8 +137,7 @@ byte for byte, and a machine checks that equality, not a memory.
    required lane results. A stale
    green run, red or cancelled lane, missing run, timeout, unreadable API,
    missing or stale attestation, object mismatch, bad signature, or replay all
-   refuse and print no tag command. GitLab CI remains necessary for development,
-   but it does not prove the filtered public tree.
+   refuse and print no tag command. GitHub Actions runs the CI checks for the exact public tree.
    The attestation expires after 30 minutes; rerun the workflow after expiry.
    The two `dist/` paths are defaults. Use `--qualification-candidate` and
    `--qualification-attestation` only to point at downloaded artifacts.
@@ -296,7 +296,7 @@ The exclusions are now ONE declared constant,
 |---|---|
 | `tausik/tasks/`, `tausik/stories/`, `tausik/epics/`, `tausik/decisions/`, `tausik/memory/`, `tausik/graph-snapshots/` | the state projection that carries state between machines on a branch; of no use to a consumer of the framework |
 | `docs/ru/research/release-111-economy-plan-2026-10-01.md` | internal release planning with development-tracker links; the measured results remain public elsewhere |
-| `.gitlab-ci.yml` | the development line's pipeline |
+| `.gitlab-ci.yml` | historical CI configuration, excluded from older source objects |
 | `scripts/ci_lane_dev.py`, `tests/test_ci_lane_dev.py` | the reader for that pipeline: tooling for a host the public repository has no relationship with. `cli_push_ok` imports it OPTIONALLY, so the published tree works without it and stays silent rather than complaining |
 
 `AGENTS.md` and `CLAUDE.md` remain public, but the snapshot empties their generated
