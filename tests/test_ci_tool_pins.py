@@ -22,11 +22,10 @@ INSTALL_SOURCES = (
     ".github/workflows/tests.yml",
     ".github/workflows/security-review.yml",
     ".github/workflows/test-coverage.yml",
-    ".gitlab-ci.yml",
     "CONTRIBUTING.md",
 )
 # This test reads CI configs as data; no import edge selects it.
-CROSSCUTTING_SCOPE = [".github/", ".gitlab-ci.yml", "CONTRIBUTING.md", "ci-constraints.txt"]
+CROSSCUTTING_SCOPE = [".github/", "CONTRIBUTING.md", "ci-constraints.txt"]
 
 
 def unpinned_installs(text: str) -> list[str]:

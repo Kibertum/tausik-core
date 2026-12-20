@@ -28,29 +28,19 @@ from pathlib import Path
 
 import pytest
 
-from conftest import DORMANT_ON_PUBLIC_SNAPSHOT, IS_PUBLIC_SNAPSHOT
-
-
 # The CI lane definitions this file reads. Declared so the scoped-pytest gate
 # runs these checks when a workflow changes — which is exactly when a lane can
 # stop bootstrapping or start swallowing an exit code, and precisely the change
 # a basename heuristic can never map to a test called "ci_lanes".
 CROSSCUTTING_SCOPE = [
     ".github/workflows/",
-    ".gitlab-ci.yml",
     "pyproject.toml",
 ]
 
 _ROOT = Path(__file__).resolve().parents[1]
 _WORKFLOW = _ROOT / ".github" / "workflows" / "tests.yml"
 
-# ONE assignment: a second `pytestmark =` further down silently replaced the
-# dormancy mark, and the built snapshot ran these against a .gitlab-ci.yml it
-# does not carry (session #260).
-pytestmark = [
-    pytest.mark.slow,  # spawns pytest --collect-only subprocesses
-    pytest.mark.skipif(IS_PUBLIC_SNAPSHOT, reason=DORMANT_ON_PUBLIC_SNAPSHOT),
-]
+pytestmark = pytest.mark.slow  # spawns pytest --collect-only subprocesses
 
 
 def _collect_count(marker_expr: str | None) -> int:
@@ -186,92 +176,6 @@ class TestWorkflowStructureIsHonest:
         )
 
 
-class TestTheDevelopmentLineReachesTheSlowTests:
-    """GitLab is the development line (decision #267). It must run the full lane.
-
-    `test_a_job_runs_the_full_slow_lane` above is satisfied by GitHub alone — and
-    the working branch deliberately never goes to GitHub (decision #260). So that
-    assertion stayed green through the entire period in which every commit of the
-    1.9 release was verified by the fast half only.
-
-    MEASURED when this was written (session #232): the full lane costs 9m03s for
-    10,023 tests on a 20-core machine with `-n auto`. It is affordable per push;
-    it was never affordable to keep skipping it. Its first run found a red the
-    fast lane could not see — the freshness ratchet over the committed ROADMAP,
-    which is slow-marked.
-    """
-
-    @staticmethod
-    def _gitlab_jobs() -> dict:
-        import yaml
-
-        path = Path(".gitlab-ci.yml")
-        assert path.exists(), ".gitlab-ci.yml is missing — the development gate cannot be checked"
-        doc = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
-        return {
-            name: job
-            for name, job in doc.items()
-            if isinstance(job, dict) and not name.startswith(".") and "script" in job
-        }
-
-    def _full_lane_jobs(self) -> list[str]:
-        found = []
-        for name, job in self._gitlab_jobs().items():
-            script = " ".join(
-                TestALaneThatRunsPytestDeploysFirstAndDoesNotSwallowIt._flatten(job["script"])
-            )
-            if "pytest" in script and ("-m ''" in script or '-m ""' in script):
-                found.append(name)
-        return found
-
-    def test_gitlab_has_a_lane_that_reaches_slow_tests(self):
-        assert self._full_lane_jobs(), (
-            "no GitLab job runs `pytest -m ''`. Every lane there inherits "
-            "`-m 'not slow'` from addopts, so this project's own regression tests — "
-            "bootstrap wiring, MCP integration, subprocess smoke — would run on no "
-            "branch anyone develops on. GitHub having a full lane does not help: the "
-            "working branch does not go there (decision #260)."
-        )
-
-    def test_the_full_lane_does_not_share_a_stage_with_another_pytest_lane(self):
-        """Every runner here is a SHELL executor with ONE reused workspace per
-        project and `GIT_CLEAN_FLAGS=-ffdx`. Two pytest jobs in one stage run
-        concurrently over the same directory and clean the tree underneath each
-        other — the same argument this file's duplicate-pipeline guard makes."""
-        by_stage: dict[str, list[str]] = {}
-        for name, job in self._gitlab_jobs().items():
-            script = " ".join(
-                TestALaneThatRunsPytestDeploysFirstAndDoesNotSwallowIt._flatten(job["script"])
-            )
-            if "pytest" in script:
-                by_stage.setdefault(str(job.get("stage") or "test"), []).append(name)
-        clashes = {stage: names for stage, names in by_stage.items() if len(names) > 1}
-        assert not clashes, (
-            f"these stages run more than one pytest lane concurrently: {clashes}. "
-            "The runners share one workspace; concurrent lanes would wipe it under "
-            "each other. Put the second lane in a later stage."
-        )
-
-    def test_the_fast_lane_survives(self):
-        """The other direction. Replacing the fast lane with the full one would
-        close the blind spot by making every push wait nine minutes — trading the
-        defect for the pain the owner actually named."""
-        fast = [
-            name
-            for name, job in self._gitlab_jobs().items()
-            if name not in self._full_lane_jobs()
-            and "pytest"
-            in " ".join(
-                TestALaneThatRunsPytestDeploysFirstAndDoesNotSwallowIt._flatten(job["script"])
-            )
-        ]
-        assert fast, (
-            "GitLab has no fast lane left. A developer now waits for the full run "
-            "on every push, which is the wait the full lane was supposed to move "
-            "OFF the critical path, not onto it."
-        )
-
-
 class TestNoCiLaneExcludesTestFiles:
     """A ratchet against the exclusion that was added silently once already.
 
@@ -298,19 +202,19 @@ class TestNoCiLaneExcludesTestFiles:
     """
 
     def test_no_ci_command_ignores_a_test_file(self):
-        for path in (_WORKFLOW, _ROOT / ".gitlab-ci.yml"):
-            assert path.exists(), f"{path} is missing — CI honesty cannot be checked"
-            offenders = [
-                line.strip()
-                for line in path.read_text(encoding="utf-8").splitlines()
-                if "--ignore" in line and "tests/" in line and not line.strip().startswith("#")
-            ]
-            assert not offenders, (
-                f"{path.name} excludes test files by path: {offenders}. Use the `slow` "
-                f"marker instead — `-m ''` still reaches slow tests, while `--ignore` is "
-                f"reachable by nothing, so the excluded tests run in NO lane at all. That "
-                f"is how twelve tests went unexecuted for a year (decision #275)."
-            )
+        path = _WORKFLOW
+        assert path.exists(), f"{path} is missing — CI honesty cannot be checked"
+        offenders = [
+            line.strip()
+            for line in path.read_text(encoding="utf-8").splitlines()
+            if "--ignore" in line and "tests/" in line and not line.strip().startswith("#")
+        ]
+        assert not offenders, (
+            f"{path.name} excludes test files by path: {offenders}. Use the `slow` "
+            f"marker instead — `-m ''` still reaches slow tests, while `--ignore` is "
+            f"reachable by nothing, so the excluded tests run in NO lane at all. That "
+            f"is how twelve tests went unexecuted for a year (decision #275)."
+        )
 
 
 class TestEveryLaneInstallsWhatTheAddoptsDemand:
@@ -322,10 +226,10 @@ class TestEveryLaneInstallsWhatTheAddoptsDemand:
     arguments: -n`` before collecting a single test. That failure is loud, but it
     is loud in the wrong place — in CI, on a push, after the change that forgot it.
 
-    There are FIVE install paths, and the two obvious ones are not the whole set:
+    The GitHub workflows and contributor guide define the install paths.
     ``.github/workflows/tests.yml`` installs deps twice (fast lane and full lane),
     ``.github/workflows/test-coverage.yml`` is a third workflow that runs pytest
-    with its own dependency list, ``.gitlab-ci.yml`` is the development gate, and
+    with its own dependency list, and
     ``CONTRIBUTING.md`` is what a new contributor's first ``pytest`` obeys. A
     ratchet that watched only the two CI files would have left a contributor
     meeting `unrecognized arguments: -n` as their first impression of the repo.
@@ -337,7 +241,6 @@ class TestEveryLaneInstallsWhatTheAddoptsDemand:
     _INSTALL_SOURCES = (
         Path(".github/workflows/tests.yml"),
         Path(".github/workflows/test-coverage.yml"),
-        Path(".gitlab-ci.yml"),
         Path("CONTRIBUTING.md"),
     )
 
@@ -432,71 +335,17 @@ class TestALaneThatRunsPytestDeploysFirstAndDoesNotSwallowIt:
 
     @staticmethod
     def _lane_files() -> list[Path]:
-        found = [p for p in sorted(Path(".github/workflows").glob("*.yml"))]
-        gitlab = Path(".gitlab-ci.yml")
-        if gitlab.exists():
-            found.append(gitlab)
-        return found
-
-    @staticmethod
-    def _flatten(value) -> list[str]:
-        """GitLab allows a nested list in `script`/`before_script` and flattens it."""
-        out: list[str] = []
-        if isinstance(value, str):
-            out.append(value)
-        elif isinstance(value, list):
-            for item in value:
-                out.extend(TestALaneThatRunsPytestDeploysFirstAndDoesNotSwallowIt._flatten(item))
-        return out
-
-    @classmethod
-    def _gitlab_jobs(cls, path: Path, text: str) -> list[tuple[str, str]]:
-        """[(label, every command the job really runs)] for GitLab lanes.
-
-        Anchors are resolved by the YAML parser, so a step shared through
-        `&anchor` counts for every job that takes it — which is what actually
-        happens on the runner.
-        """
-        import yaml
-
-        try:
-            doc = yaml.safe_load(text) or {}
-        except yaml.YAMLError as exc:  # pragma: no cover - a broken file is its own red
-            raise AssertionError(f"{path} does not parse as YAML: {exc}") from exc
-
-        found: list[tuple[str, str]] = []
-        for name, job in doc.items():
-            if not isinstance(job, dict) or name.startswith("."):
-                continue
-            steps = cls._flatten(job.get("before_script")) + cls._flatten(job.get("script"))
-            body = "\n".join(steps)
-            if any(re.match(r"^(- )?pytest\s", line.strip()) for line in steps):
-                found.append((f"{path}::{name}", body))
-        return found
+        return sorted(Path(".github/workflows").glob("*.yml"))
 
     @classmethod
     def _jobs_running_pytest(cls) -> list[tuple[str, str]]:
         """[(label, job text)] for every CI job that invokes pytest.
 
-        Jobs are split on the key shape each dialect actually uses: a GitHub
-        job sits under `jobs:` at two spaces, a GitLab job is a top-level key.
-        Splitting only the GitHub way cut `.gitlab-ci.yml` into fragments and
-        reported its lane as missing a bootstrap step it has run all along —
-        the test being wrong about a lane that was right, which is the
-        direction that quietly erodes trust in a ratchet.
+        GitHub workflow jobs sit under the two-space keys in `jobs:`.
         """
         out: list[tuple[str, str]] = []
         for path in cls._lane_files():
             text = path.read_text(encoding="utf-8")
-            if path.name == ".gitlab-ci.yml":
-                # RESOLVED, not sliced. Splitting the file into text blocks reads
-                # only what is written inside a job, so the day shared setup moved
-                # into a YAML anchor — the ordinary way to keep two lanes from
-                # drifting — this guard called both lanes broken, including the one
-                # that had bootstrapped since it was written. The fact had not
-                # changed; only where it was spelled had.
-                out.extend(cls._gitlab_jobs(path, text))
-                continue
             chunks = re.split(r"\n(?=  \w[\w-]*:\n)", text)
             for job in chunks:
                 for line in job.splitlines():

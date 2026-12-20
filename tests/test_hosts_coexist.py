@@ -35,6 +35,7 @@ for _sub in ("scripts", "bootstrap"):
 
 import bootstrap_codex  # noqa: E402
 from bootstrap_config import IDE_DIRS, SCAFFOLD_IDES  # noqa: E402
+from project_config import get_db_path  # noqa: E402
 
 CROSSCUTTING_SCOPE = ["bootstrap/"]
 
@@ -152,10 +153,14 @@ class TestСостояниеОдноНаДвоих:
         # второй источник правды о том, где лежит состояние.
         assert Path(codex_args[-1]).resolve() == _REPO.resolve()
 
-    def test_база_лежит_вне_обоих_профилей(self):
-        """Состояние в профиле означало бы, что переключение хоста теряет
-        задачи. Оно лежит в `.tausik`, который не принадлежит ни одному."""
-        db = _REPO / ".tausik" / "tausik.db"
-        if not db.is_file():
-            pytest.skip("база не развёрнута в этом дереве")
-        assert ".claude" not in db.parts and ".codex" not in db.parts
+    def test_база_лежит_вне_обоих_профилей(self, tmp_path, monkeypatch):
+        monkeypatch.delenv("TAUSIK_DIR", raising=False)
+        state = tmp_path / ".tausik"
+        state.mkdir()
+        expected = state / "tausik.db"
+
+        for profile in (".claude", ".codex"):
+            host_dir = tmp_path / profile
+            host_dir.mkdir()
+            monkeypatch.chdir(host_dir)
+            assert Path(get_db_path()).resolve() == expected.resolve()

@@ -60,8 +60,8 @@ pythonpath = ["scripts"]
 #
 # IT MAKES pytest-xdist A HARD DEPENDENCY OF EVERY RUN IN THIS REPOSITORY:
 # without the plugin pytest dies with `unrecognized arguments: -n` before it
-# collects anything. Five install paths carry it — .github/workflows/tests.yml
-# (two jobs), .github/workflows/test-coverage.yml, .gitlab-ci.yml and both
+# collects anything. The install paths include — .github/workflows/tests.yml
+# (two jobs), .github/workflows/test-coverage.yml and both
 # CONTRIBUTING.md blocks — and tests/test_ci_lanes_are_honest.py is the ratchet
 # that reddens the suite here instead of letting a forgotten one die in CI.
 # It is NOT added to requirements.txt: that file is the runtime venv of the MCP
@@ -167,14 +167,6 @@ ignore_missing_imports = true
 # of type information in a third-party package we deliberately do not require.
 [[tool.mypy.overrides]]
 module = "yaml"
-ignore_missing_imports = true
-
-# ci_lane_dev is development-line tooling, excluded from the public snapshot
-# (publication_snapshot.EXCLUDED_FROM_PUBLIC_SNAPSHOT) and imported OPTIONALLY by
-# cli_push_ok. On the development line it exists and is checked; on the public
-# tree it is absent by design, which is not a type error.
-[[tool.mypy.overrides]]
-module = "ci_lane_dev"
 ignore_missing_imports = true
 
 # MCP handler modules. Every handler takes the service as `svc: Any` and many

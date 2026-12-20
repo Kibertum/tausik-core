@@ -1,5 +1,7 @@
 # TAUSIK 1.18.2
 
+TAUSIK core CI/CD runs in GitHub Actions. The release tag follows exact-snapshot qualification.
+
 - Return MCP tool errors for invalid arguments and handler exceptions. Ordinary Done Gate refusals retain their structured result.
 - Validate the Compact catalog flag as a JSON boolean and use SHA-256 for running-source fingerprints.
 - Shorten Compact tool descriptions and bound ordinary MCP list, task and code-search results. Affected calls accept `verbose: true`. Set `mcp.compact_tool_results` to JSON `false` for legacy output.

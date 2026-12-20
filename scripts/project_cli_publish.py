@@ -177,7 +177,7 @@ def _snapshot(root: str, args: Any) -> None:
         f"  tausik publish ci-check --snapshot {commit} "
         f"--from {source_commit.stdout.strip()} --tag {tag}\n"
         "Do not push the tag or create the GitHub Release until `ci-check` succeeds\n"
-        "for this exact public snapshot SHA. GitLab CI proves a different tree."
+        "for this exact public snapshot SHA."
     )
 
 
