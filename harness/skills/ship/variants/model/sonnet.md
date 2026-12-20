@@ -21,30 +21,14 @@ Review + test + gates + AC verify + task done + commit — all in one (solo work
 
 All plan steps done? If not — warn which are incomplete. Ask: "Mark remaining done, or complete first?"
 
-### 4. Review Changes (full /review)
+### 4. Inspect the change
 
-Run full `/review` in a subagent — NOT a lightweight check.
+Compare the diff with the task goal and acceptance criteria. Fix concrete defects.
 
-**Auto-escalate to deep mode** when diff touches security-sensitive code (auth, payment, crypto, session, PII, secrets) OR >5 files across modules OR role is `security`/`architect`. Append `deep` to review scope.
+### 5. Run focused tests
 
-**Invoke:** Read `harness/skills/review/SKILL.md`, pass FULL contents inline to the Agent (subagents can't read files):
-
-```
-Agent(prompt: "[Paste full review SKILL.md]
-Review scope: git diff (unstaged + staged) [append 'deep' if critical].
-Task: {slug}, Goal: {goal}, AC: {AC}, Stack: {stack}.",
-subagent_type: "general-purpose")
-```
-
-- **FAIL (CRITICAL/HIGH):** Stop. Show issues. Do NOT commit. User fixes first.
-- **PASS / PASS WITH ISSUES (MEDIUM/LOW):** Continue.
-
-### 5. Run Tests (full /test)
-
-Run full `/test` in subagent. Read `harness/skills/test/SKILL.md`, paste FULL contents into Agent prompt with `Stack: {stack}`.
-
-- Tests fail → Stop. Fix first.
-- Pass → Continue.
+Use the project's existing tests when the change needs focused feedback. Run the
+configured final verification in step 5b.
 
 ### 5b. Run `tausik verify` (Verify-First Contract, v1.4)
 

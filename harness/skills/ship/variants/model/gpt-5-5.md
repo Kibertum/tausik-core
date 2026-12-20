@@ -2,7 +2,7 @@
 
 ## GPT-5.5 model quirks
 
-- **Maximum parallelism.** Run review subagent + full gate sweep (ruff + mypy + filesize + scoped pytest) in one parallel batch.
+- Run independent checks in parallel when they can safely share the checkout.
 - Auto-compose commit message from `task_log` entries of last completed task (or all tasks if batched). Subject = task title; body = bullet-list of `task_log` highlights + AC verification summary.
 - **Zero filler.** "Commit ready: <subject>" — present, await user OK, commit. No multi-paragraph rationale.
 - Single-turn commit: present message + invoke `git commit` in same turn (with explicit user-confirmation gate via `AskUserQuestion` if non-interactive policy).

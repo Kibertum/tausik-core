@@ -60,25 +60,24 @@ residual gaps, depth, deterministic reasons, and any hard floor.
 
 Independent review is advisory in every profile, including strict. `review.external_agents` selects detailed review routing for an optional review. It does not gate closure. The owner authorizes delivery. QG-2 evidence, applicable checks and configured signed verification are still required. Review records and cohort tools remain available for an explicit audit.
 
-The task package includes `review_route` and its missing inputs. L1 runs the
+If the owner requests an audit, use the task package's advisory `review_route` and missing inputs. L1 runs the
 selected profile checklists and deterministic gates with zero reviewer calls.
 L2 runs one focused reviewer in a fresh context. Normal L3 runs one external
 same-family reviewer (the host's own model — one family per environment,
 1.11.6) over a bounded cohort. Round 1 reviews every member;
-round 2 reviews only prior-red or affected members and carries unchanged green
-results. Automation never schedules round 3. A second red result requires an
-owner decision, while CRITICAL and configured hard floors remain non-waivable.
+round 2 reviews only prior-red or affected tasks and carries unchanged green
+results. There is no automatic round 3. Escalate a second red audit result to the owner.
 The separation of duties is the isolated read-only context; a single focused
 reviewer without the cohort protocol is L2, never L3, and pulling another
 model family for review is prohibited. Multi-agent L3-deep is
-reserved for an explicit `/review` or a configured extreme hard floor.
+reserved for an explicit owner request.
 Each normal-L3 result must return the exact immutable issued-packet digest and
 trusted per-task author provenance. The reviewer capability is Read/Grep-only.
 
 Review records persist the actual level, selected profiles, reasons, hard
 floor, author and reviewer models, context, invocation count, route, and usage
-available for the task. HIGH or CRITICAL findings do not satisfy the passing
-L3 closure gate. A substantive repair needs fresh deterministic verification.
+available for the task. Report HIGH and CRITICAL audit findings to the owner.
+A substantive repair needs fresh deterministic verification.
 
 ## Extension and compatibility
 

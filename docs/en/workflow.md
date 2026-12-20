@@ -184,35 +184,15 @@ machine-readable `owner=<id>` and `action=<verb>` markers; past dates remain
 reportable. The check is item-level, so deleting an old reference cannot create
 an allowance for a new one.
 
-### Automatic versus forced review
+### Optional review
 
-`/ship` reads `review_route` from the task package. The canonical residual-
-assurance dispatcher chooses depth from impact, profile requirements, and the
-capabilities proved by passed non-skipped gates. It never chooses by stack name
-or file extension. L1 uses profile checklists plus deterministic gates and zero
-reviewers; L2 uses one focused fresh-context reviewer. Normal L3 opens one
-bounded cohort: round 1 reviews the full task packet once and round 2 reviews
-only prior-red or affected tasks. Unchanged green tasks carry forward. There is
-no automatic round 3; a second red result requires an owner decision. Security,
-governance, privileged,
-destructive, and irreversible changes retain a hard L3 floor. The external
-reviewer runs on the SAME model family as the author — one model family per
-environment (1.11.6): pulling another family for review is prohibited, a
-cross-family record is refused, and the route is never downgraded to dodge
-that rule.
+The owner decides whether to deliver and whether to request an audit.
+`/ship` inspects the change, runs the configured verification and records
+acceptance evidence. This applies to every profile, including strict.
 
-The issued packet is immutable and digest-bound. Record round 1 before repair;
-after repair and fresh deterministic verification, `cohort-status` issues the
-round-2 packet. The external reviewer has Read/Grep-only capabilities. A result
-with `dependency_map_complete=false` is red even when it reports no critical or
-high findings; incomplete validation cannot create a close receipt.
-
-`/review` is a forced L3-deep audit outside that automatic budget. Its
-multi-agent fan-out is used only when
-the user explicitly requests the audit or configuration declares an extreme
-hard floor. A measured-high closure can raise an earlier L1/L2 route to L3, so
-`/ship` reloads the package before close. Lint and schema checks do not prove
-behavior, idempotence, rollback, or postconditions.
+The task package provides `review_route` as advice for an explicit audit.
+Use `/review` when the owner requests one. The [assurance reference](assurance.md)
+describes the optional review protocol and its evidence.
 
 ### When Gates Block You
 
