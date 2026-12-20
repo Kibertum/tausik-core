@@ -1,4 +1,4 @@
-"""Under-evidenced closures require an L3 adversarial review (v15-l3-risk-trigger).
+"""Legacy risk review diagnostic; task and hierarchy closure do not call it.
 
 WHAT THIS GATE DOES AND DOES NOT CLAIM (decision #212). It REFUSES the close and
 returns; it does not merely annotate one. A refusal has to be justified, and the

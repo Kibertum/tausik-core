@@ -1439,3 +1439,10 @@ TOOLS.extend(TOOLS_SPEC)
 TOOLS.extend(TOOLS_ADAPT)
 TOOLS.extend(TOOLS_ACTZ)
 TOOLS.extend(TOOLS_AT)
+
+from mcp_result_view import add_verbose, supports_view  # noqa: E402
+
+for _tool in TOOLS:
+    _name, _schema = _tool["name"], _tool["inputSchema"]
+    if isinstance(_name, str) and isinstance(_schema, dict) and supports_view(_name):
+        add_verbose(_schema)

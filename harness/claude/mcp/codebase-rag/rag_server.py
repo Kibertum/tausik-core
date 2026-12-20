@@ -110,6 +110,7 @@ def main():
     import asyncio
 
     from mcp_arguments import error_reply, reject_unknown_arguments
+    from mcp_result_view import validate_verbose
 
     tools = tool_definitions()
 
@@ -120,6 +121,8 @@ def main():
         # drop-unknown-arguments). Same guard, same reply as the project server.
         try:
             reject_unknown_arguments(tools, name, arguments)
+            if name == "search_code":
+                validate_verbose(arguments)
         except ValueError as e:
             return [TextContent(type="text", text=error_reply(tools, name, e))]
         timeout_sec = _tool_timeout_sec(name, arguments)

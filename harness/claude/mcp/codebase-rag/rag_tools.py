@@ -33,6 +33,10 @@ def tool_definitions() -> list[Tool]:
                         "description": "Max results (default 15)",
                         "default": 15,
                     },
+                    "verbose": {
+                        "type": "boolean",
+                        "description": "Include extended code excerpts.",
+                    },
                 },
                 "required": ["query"],
             },

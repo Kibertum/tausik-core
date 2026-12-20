@@ -32,7 +32,9 @@
 from __future__ import annotations
 
 import json
+import logging
 import os
+from functools import lru_cache
 from typing import Any
 
 #: Ядро — полные схемы всегда. Собрано из трёх источников, и каждый назван:
@@ -89,42 +91,46 @@ SCHEMA_TOOL = "tausik_tool_schema"
 _STUB_SCHEMA: dict[str, Any] = {"type": "object", "additionalProperties": True}
 
 
-#: Сколько символов описания остаётся у выгруженного инструмента. ВЫБРАНО
-#: ЗАМЕРОМ, а не на вкус, на живом списке из 147 инструментов:
-#:
-#:   первая строка целиком плюс указатель  10 444 ток.  −27%
-#:   60 символов без указателя              8 582 ток.  −40%
-#:   только имя                             6 920 ток.  −52%
-#:
-#: Взят средний. «Только имя» дешевле, но лишает модель признака, по которому
-#: выбирают, ЧЕЙ схему просить, — и экономия уходит на лишний ход, что источник
-#: правки называет прямо как ловушку. Шестидесяти символов хватает на «Create a
-#: new epic…», то есть на выбор.
-_KEEP_CHARS = 60
+# Length is a guardrail for deferred tools. Lifecycle hints for core calls are
+# curated so the short catalog still explains when and how to use them.
+_KEEP_CHARS = 54
+_COMPACT_DESCRIPTIONS = {
+    "tausik_status": "Project status, active session time and epics.",
+    "tausik_task_show": "Show a task or its context package.",
+    "tausik_task_next": "Pick an unblocked task; with agent_id, claim and start it.",
+    "tausik_task_done": "Complete a task (QG-2); report blockers and auto-close parents.",
+    "tausik_task_log": "Append a timestamped progress note.",
+    "tausik_task_quick": "Create a standalone task without a story.",
+    "tausik_session_handoff": "Save a journal handoff with optional next steps and warnings.",
+    "tausik_memory_search": "Search and rank project memories.",
+    "tausik_search": "Search tasks, memory and decisions.",
+    "tausik_dead_end": "Record a failed approach and its reason.",
+    "tausik_update_claudemd": "Refresh the dynamic CLAUDE.md section.",
+    "tausik_doctor": "Diagnose installation, services and config.",
+    "tausik_memory_brief": "Budgeted memory-only playbook; does not start a session.",
+    "tausik_verify": "Run gates, scoped with task_slug. Pass the single-use 1-hour verify_handle to task_done before changes.",
+    "tausik_session_open": "Open a session with status, handoff, active tasks and self-check.",
+    "tausik_tool_schema": "Get a deferred tool's full schema before calling it, or search tool names.",
+}
 
 
 def _short(description: str) -> str:
-    """Начало описания — ровно столько, чтобы выбрать инструмент.
-
-    Указатель на `tausik_tool_schema` здесь НЕ дописывается, и это тоже замер:
-    та же фраза в каждом из 126 описаний стоила около 1260 токенов чистого
-    повтора. Она сказана ОДИН раз — в описании самого инструмента добора.
-    """
-    first = (description or "").strip().split("\n")[0]
-    return first[:_KEEP_CHARS].rstrip()
+    """Keep the original discovery hint and avoid chopping its final word."""
+    first = description.strip().partition("\n")[0]
+    if len(first) <= _KEEP_CHARS:
+        return first
+    prefix, separator, _tail = first[: _KEEP_CHARS + 1].rpartition(" ")
+    return prefix.rstrip(" ,;:-") if separator else first[:_KEEP_CHARS].rstrip()
 
 
 def compact_tools(tools: list[dict]) -> list[dict]:
-    """Список для `tools/list`: ядро целиком, остальные — имя и указатель.
-
-    Порядок сохраняется. Он часть кэшируемого префикса, и перестановка
-    инструментов между запросами обнуляет кэш так же надёжно, как правка текста.
-    """
+    """Shorten descriptions while retaining tool order and schema tiers."""
     out: list[dict] = []
     for tool in tools:
         name = tool.get("name", "")
         if name in CORE_TOOLS:
-            out.append(tool)
+            short = _COMPACT_DESCRIPTIONS.get(name)
+            out.append({**tool, "description": short} if short else tool)
             continue
         out.append(
             {
@@ -136,22 +142,44 @@ def compact_tools(tools: list[dict]) -> list[dict]:
     return out
 
 
+@lru_cache(maxsize=32)
+def _warn_full_catalog(config_path: str, reason: str) -> None:
+    logging.getLogger(__name__).warning(
+        "MCP compact tool list disabled (%s): %s. Serving the full catalog. "
+        "Set mcp.compact_tool_list to a JSON boolean in the project config.",
+        config_path,
+        reason,
+    )
+
+
 def _feature_enabled(project_dir: str | None = None) -> bool:
-    """`mcp.compact_tool_list` в `.tausik/config.json`; без конфига выключено.
+    """Read an explicit JSON boolean. Legacy projects default to the full catalog."""
+    from project_config import find_tausik_dir
 
-    Любая ошибка чтения — ВЫКЛЮЧЕНО. Неизвестное состояние конфига не должно
-    молча урезать поверхность: последствие увидит потребитель, а не автор.
-    """
+    base = project_dir or find_tausik_dir()
+    path = os.path.join(base, "config.json")
     try:
-        from project_config import find_tausik_dir
-
-        base = project_dir or find_tausik_dir()
-        with open(os.path.join(base, "config.json"), encoding="utf-8") as fh:
+        with open(path, encoding="utf-8") as fh:
             cfg = json.load(fh)
-        node = cfg.get("mcp")
-        return bool(node.get("compact_tool_list")) if isinstance(node, dict) else False
-    except Exception:  # noqa: BLE001 — неизвестность читается как «выключено»
+    except FileNotFoundError:
+        _warn_full_catalog(path, "project config file is missing")
         return False
+    except (OSError, ValueError):
+        _warn_full_catalog(path, "project config could not be read as JSON")
+        return False
+
+    if not isinstance(cfg, dict):
+        _warn_full_catalog(path, "project config must be a JSON object")
+        return False
+    node = cfg.get("mcp", {})
+    if not isinstance(node, dict):
+        _warn_full_catalog(path, "mcp must be a JSON object")
+        return False
+    value = node.get("compact_tool_list", False)
+    if not isinstance(value, bool):
+        _warn_full_catalog(path, "mcp.compact_tool_list must be a JSON boolean")
+        return False
+    return value
 
 
 def apply_tiers(tools: list[dict]) -> list[dict]:

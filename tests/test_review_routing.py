@@ -24,44 +24,6 @@ LOW = {
 }
 
 
-@pytest.fixture(autouse=True)
-def _explicit_external_review_policy(monkeypatch, request):
-    """Legacy routing assertions opt in; production default is deterministic-only."""
-    if request.node.name.startswith(("test_external_agent_review_", "test_default_policy_")):
-        return
-    monkeypatch.setattr("service_review_gate.external_agent_review_enabled", lambda _service: True)
-
-
-@pytest.mark.parametrize(
-    ("config", "expected"),
-    [
-        ({}, False),
-        ({"review": {}}, False),
-        ({"review": {"external_agents": False}}, False),
-        ({"review": {"external_agents": True}}, True),
-    ],
-)
-def test_external_agent_review_is_explicit_opt_in(monkeypatch, config, expected):
-    from service_review_gate import external_agent_review_enabled
-
-    monkeypatch.setattr("project_config.load_config", lambda _path: config)
-    service = type("Service", (), {"tausik_dir": lambda self: ".tausik"})()
-    assert external_agent_review_enabled(service) is expected
-
-
-def test_default_policy_does_not_add_a_second_agent_blocker(monkeypatch):
-    from service_review_gate import enforce_assurance_review
-
-    monkeypatch.setattr("service_review_gate.external_agent_review_enabled", lambda _service: False)
-    report = {"blocking_failures": []}
-    monkeypatch.setattr(
-        "workflow_policy.config_for", lambda _path: {"workflow_profile": "standard"}
-    )
-    service = type("Service", (), {"tausik_dir": lambda self: ".tausik"})()
-    assert not enforce_assurance_review(service, {}, "task", None, report)
-    assert report["blocking_failures"] == []
-
-
 @pytest.mark.parametrize(
     "assurance, expected_depth, calls, same_family",
     [
@@ -459,222 +421,38 @@ def test_review_record_becomes_stale_after_reviewed_state_changes(tmp_path, chan
     service.be.close()
 
 
-@pytest.mark.parametrize(
-    "hard_impact",
-    [
-        {"security_boundary": True},
-        {"governance_boundary": True},
-        {"privileged": True},
-        {"reversibility": "irreversible"},
-        {"data_change": "destructive"},
-    ],
-    ids=["security", "governance", "privileged", "irreversible", "destructive"],
-)
-def test_qg2_enforces_explicit_hard_floor_and_rejects_a_lower_record(
-    tmp_path, monkeypatch, hard_impact
-):
-    from risk_model import WEIGHTS
-    from tausik_utils import ServiceError
-
+@pytest.mark.parametrize("recorded", [False, True])
+def test_strict_close_needs_no_independent_review_for_hard_floor(tmp_path, monkeypatch, recorded):
     monkeypatch.chdir(tmp_path)
-    service = ProjectService(SQLiteBackend(str(tmp_path / ".tausik" / "tausik.db")))
-    service.task_add(None, "hard", "Hard")
-    service.task_update(
-        "hard",
-        goal="change governance behavior",
-        acceptance_criteria="AC-1 works. Negative: invalid input is refused.",
-        scope="scripts/x.py",
-        assurance_profiles=["executable"],
-        assurance_impact={
-            **LOW,
-            **hard_impact,
-        },
-    )
-    service.task_start("hard")
-
-    import risk_compute
-
-    monkeypatch.setattr(
-        risk_compute,
-        "compute_task_risk",
-        lambda *_a, **_k: {
-            "score": 0.1,
-            "level": "low",
-            "factors": {name: 0.1 for name in WEIGHTS},
-            "weights": dict(WEIGHTS),
-            "defaulted": [],
-        },
-    )
-    evidence = "AC verified: 1. behavior test passed 2. invalid input refused"
-    with pytest.raises(ServiceError, match="L3 review record is required"):
-        service.task_done("hard", None, True, True, evidence=evidence)
-
-    service.be.review_record(
-        "hard",
-        "L2",
-        author_model="gpt-5.6-sol",
-        reviewer_model="gpt-5.6-sol",
-        reviewer_context="fresh",
-        reviewer_invocations=1,
-    )
-    with pytest.raises(ServiceError, match="route requires L3"):
-        service.task_done("hard", None, True, True, evidence=evidence)
-
-    service.be.review_record(
-        "hard",
-        "L3",
-        author_model="gpt-5.6-sol",
-        reviewer_model="gpt-6-astra",
-        reviewer_context="different-model",
-        reviewer_invocations=1,
-    )
-    assert "completed" in service.task_done("hard", None, True, True, evidence=evidence)
-    service.be.close()
-
-
-def test_hard_floor_blocks_close_without_external_agents_opt_in(tmp_path, monkeypatch):
-    """TB-012: non-downgradable hard_floor enforces even when external_agents is off."""
-    from risk_model import WEIGHTS
-    from tausik_utils import ServiceError
-
-    monkeypatch.chdir(tmp_path)
-    monkeypatch.setattr("service_review_gate.external_agent_review_enabled", lambda _s: False)
-    service = ProjectService(SQLiteBackend(str(tmp_path / ".tausik" / "tausik.db")))
-    service.task_add(None, "floor", "Floor")
-    service.task_update(
-        "floor",
-        goal="change governance behavior",
-        acceptance_criteria="AC-1 works. Negative: invalid input is refused.",
-        scope="scripts/x.py",
-        assurance_profiles=["executable"],
-        assurance_impact={**LOW, "governance_boundary": True},
-    )
-    service.task_start("floor")
-    import risk_compute
-
-    monkeypatch.setattr(
-        risk_compute,
-        "compute_task_risk",
-        lambda *_a, **_k: {
-            "score": 0.1,
-            "level": "low",
-            "factors": {name: 0.1 for name in WEIGHTS},
-            "weights": dict(WEIGHTS),
-            "defaulted": [],
-        },
-    )
-    evidence = "AC verified: 1. behavior test passed 2. invalid input refused"
-    with pytest.raises(ServiceError, match="L3 review record is required"):
-        service.task_done("floor", None, True, True, evidence=evidence)
-    service.be.review_record(
-        "floor",
-        "L2",
-        author_model="gpt-5.6-sol",
-        reviewer_model="gpt-5.6-sol",
-        reviewer_context="fresh",
-        reviewer_invocations=1,
-    )
-    with pytest.raises(ServiceError, match="route requires L3"):
-        service.task_done("floor", None, True, True, evidence=evidence)
-    service.be.close()
-
-
-def test_qg2_enforces_a_stack_only_hard_floor(tmp_path, monkeypatch):
-    from risk_model import WEIGHTS
-    from tausik_utils import ServiceError
-
-    class _Registry:
-        def assurance_for(self, _stack):
-            return {
-                "profiles": ["executable"],
-                "impact": {**LOW, "security_boundary": True},
-                "gate_capabilities": {},
-            }
-
-    monkeypatch.chdir(tmp_path)
-    monkeypatch.setattr("stack_registry.registry_for_project", lambda _path: _Registry())
-    service = ProjectService(SQLiteBackend(str(tmp_path / ".tausik" / "tausik.db")))
-    service.task_add(None, "stack-hard", "Stack hard", stack="terraform")
-    service.task_update(
-        "stack-hard",
-        goal="change declared stack behavior",
-        acceptance_criteria="AC-1 works. Negative: invalid input is refused.",
-        scope="main.tf",
-    )
-    service.task_start("stack-hard")
-    import risk_compute
-
-    monkeypatch.setattr(
-        risk_compute,
-        "compute_task_risk",
-        lambda *_a, **_k: {
-            "score": 0.1,
-            "level": "low",
-            "factors": {name: 0.1 for name in WEIGHTS},
-            "weights": dict(WEIGHTS),
-            "defaulted": [],
-        },
-    )
-    with pytest.raises(ServiceError, match="L3 review record is required"):
-        service.task_done(
-            "stack-hard",
-            None,
-            True,
-            True,
-            evidence="AC verified: 1. behavior passed 2. invalid input refused",
-        )
-    service.be.close()
-
-
-def test_qg2_uses_target_project_stack_floor_when_cwd_is_another_project(tmp_path, monkeypatch):
-    from risk_model import WEIGHTS
-    from tausik_utils import ServiceError
-
-    target = tmp_path / "target"
-    stack_dir = target / ".tausik" / "stacks" / "python"
-    stack_dir.mkdir(parents=True)
-    (stack_dir / "stack.json").write_text(
-        json.dumps(
-            {
-                "name": "python",
-                "extends": "builtin:python",
-                "assurance_profiles": ["executable"],
-                "assurance_impact": {"governance_boundary": True},
-            }
-        ),
+    state = tmp_path / ".tausik"
+    state.mkdir()
+    (state / "config.json").write_text(
+        json.dumps({"workflow_profile": "strict", "review": {"external_agents": True}}),
         encoding="utf-8",
     )
-    ambient = tmp_path / "ambient"
-    (ambient / ".tausik" / "stacks").mkdir(parents=True)
-    monkeypatch.chdir(ambient)
-    service = ProjectService(SQLiteBackend(str(target / ".tausik" / "tausik.db")))
-    service.task_add(None, "target-floor", "Target floor", stack="python")
-    service.task_update(
-        "target-floor",
-        goal="change target project behavior",
-        acceptance_criteria="AC-1 works. Negative: invalid input is refused.",
-        scope="app.py",
-    )
-    service.task_start("target-floor")
-    import risk_compute
-
-    monkeypatch.setattr(
-        risk_compute,
-        "compute_task_risk",
-        lambda *_a, **_k: {
-            "score": 0.1,
-            "level": "low",
-            "factors": {name: 0.1 for name in WEIGHTS},
-            "weights": dict(WEIGHTS),
-            "defaulted": [],
-        },
-    )
-    with pytest.raises(ServiceError, match="L3 review record is required"):
-        service.task_done(
-            "target-floor",
-            None,
-            True,
-            True,
-            evidence="AC verified: behavior passed; invalid input refused",
+    with SQLiteBackend(str(state / "tausik.db")) as db:
+        service = ProjectService(db)
+        service.task_add(None, "hard", "Hard")
+        service.task_update(
+            "hard",
+            goal="change governance behavior",
+            acceptance_criteria="AC-1 works. Negative: invalid input is refused.",
+            scope="scripts/x.py",
+            assurance_profiles=["executable"],
+            assurance_impact={**LOW, "governance_boundary": True},
         )
-    service.be.close()
+        service.task_start("hard")
+        if recorded:
+            db.review_record(
+                "hard",
+                "L3",
+                author_model="gpt-5.6-sol",
+                reviewer_model="gpt-6-astra",
+                reviewer_context="different-model",
+                reviewer_invocations=1,
+                critical_findings=1,
+            )
+
+        evidence = "AC verified: 1. behavior test passed 2. invalid input refused"
+        assert "completed" in service.task_done("hard", None, True, True, evidence=evidence)
+        assert db.task_get("hard")["status"] == "done"

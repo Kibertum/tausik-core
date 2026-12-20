@@ -172,7 +172,7 @@ def _snapshot(root: str, args: Any) -> None:
         "  gh workflow run release-qualification.yml "
         f"-f version={version} -f development_sha={source_commit.stdout.strip()} "
         f"-f public_snapshot_sha={commit}\n"
-        "  approve the release-qualification environment for that exact run\n"
+        "  wait for protection checks and successful qualification on that exact run\n"
         "  gh run download <run-id> -n release-qualification-v2-attestation -D dist\n"
         f"  tausik publish ci-check --snapshot {commit} "
         f"--from {source_commit.stdout.strip()} --tag {tag}\n"

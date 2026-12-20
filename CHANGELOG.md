@@ -9,6 +9,20 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.18.2] — 2026-12-20
+
+- Remove independent review as a prerequisite for task and hierarchy closure, including strict. Preserve owner authorization, verification receipts and explicitly requested audits.
+
+- Report invalid MCP calls with an error result and validate the compact tool-list
+  flag as a JSON boolean. Invalid configuration falls back to the full catalog
+  with a bounded diagnostic.
+
+- Use SHA-256 for the in-memory fingerprint of running MCP source files.
+
+- Shorten model-facing Compact catalog descriptions and bound ordinary MCP list, task, and code-search results. Affected calls support `verbose: true`, and legacy output is available via `mcp.compact_tool_results: false`.
+- Attach up to three verified code excerpts on first task activation when the existing index is current.
+- Preserve LF for byte-pinned verification fixtures on Windows checkouts.
+
 ## [1.18.1] — 2026-12-11
 
 - Diagnose native Codex hook trust after upgrades and provide an explicit review

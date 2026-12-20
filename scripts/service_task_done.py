@@ -5,7 +5,6 @@ The close also names what the plan offers next and what its own journal cost."""
 from __future__ import annotations
 
 import json
-import os
 from typing import TYPE_CHECKING, Any
 
 from tausik_utils import ServiceError, utcnow_iso
@@ -13,7 +12,6 @@ from model_pinning import model_done_updates
 from journal_budget import close_lines_for as journal_close_lines
 from plan_adherence import plan_next_line
 from service_recording import record_call_actual, record_cost_actual
-from service_review_gate import enforce_assurance_review
 from service_task_done_flags import _checklist_hard_enabled, _root_cause_hard_enabled
 from task_done_scope import (
     persist_declared_scope,
@@ -385,9 +383,8 @@ class TaskDoneReportMixin:
         # this never marks a task that did not close). See backend_migrations_v41.
         if no_file_changes:
             updates["no_file_changes_declared"] = 1
-        # v15-risk-compute-on-done: closure risk score — best-effort, never
-        # blocks the close. None (total collection failure) just skips the
-        # columns; downstream (metrics, L3 trigger) treats NULL as "unknown".
+        # Risk factors remain descriptive telemetry. Closure is based on the
+        # verification and acceptance evidence already checked above.
         risk_note = ""
         try:
             from risk_compute import compute_task_risk
@@ -399,41 +396,11 @@ class TaskDoneReportMixin:
             updates["risk_score"] = risk["score"]
             updates["risk_json"] = json.dumps(risk, ensure_ascii=False)
             report["risk"] = risk
-            # DESCRIPTIVE, not predictive. Backtested on this project's own 374
-            # scored closures: AUC 0.4820 — the composite does not separate
-            # closures a defect escaped from those it did not. `Risk: 0.24 (low)`
-            # read as a quality verdict at every close, which is worse than no
-            # number: it draws attention away from the closures that deserve it.
-            # The wording says what it is. The trigger below is left in place —
-            # but NOT on the defence this comment used to give, which was false
-            # about its own mechanism: it does not "only ADD review", it appends
-            # a blocking failure and RETURNS, refusing the close. What justifies
-            # a refusal is not prediction (there is none) but description: above
-            # the threshold, most of the evidence we could measure is at its
-            # worst value, which is true by construction whatever the AUC says.
-            # Decision #212; docs/ru/research/risk-model-backtest-2026-07.md.
             risk_note = (
                 f"Risk profile: {risk['score']} ({risk['level']}) — descriptive, not predictive"
             )
             if risk.get("defaulted"):
                 risk_note += f" — unmeasured: {', '.join(risk['defaulted'])}"
-            from risk_l3_trigger import check_l3_required
-
-            project_root = os.path.dirname(self.tausik_dir())  # type: ignore[attr-defined]
-            l3_block, l3_note = (
-                check_l3_required(self.be._conn, slug, risk, project_root)
-                if is_strict(self.tausik_dir())
-                else (False, "")
-            )
-            if l3_block:
-                report["blocking_failures"].append(
-                    {"stage": "risk", "gate": "l3-review", "message": l3_note}
-                )
-                return report
-            if l3_note:
-                risk_note += f" | {l3_note}"
-        if enforce_assurance_review(self, task, slug, risk, report):
-            return report
         # Atomic: task update + cascade + audit in one transaction
         with self.be.transaction():
             from delivery_budget import require_can_close

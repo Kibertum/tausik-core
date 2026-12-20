@@ -2,6 +2,27 @@
 
 # TAUSIK 1.18 — A lighter verified workflow
 
+## 1.18.2
+
+- Task and hierarchy closure no longer require a separate reviewer in any profile. Verification and configured receipt checks still apply. The owner authorizes delivery.
+
+- Return MCP tool errors for undeclared arguments and exceptions in handlers.
+  The SDK still validates input types, and an ordinary Done Gate refusal stays
+  a structured result with an unsuccessful task outcome.
+- Read compact catalog settings as JSON booleans. A malformed config or invalid
+  value falls back to the full catalog and emits a bounded stderr diagnostic.
+  Explicit false still selects the full catalog.
+- Tool names, access checks and the ability to call tools are independent of
+  compact catalog presentation.
+
+- Use SHA-256 for the in-memory fingerprint of running MCP source files.
+- Shorten descriptions in the Compact catalog. Tool names and existing arguments are preserved. Full descriptions are available on demand.
+- Ordinary MCP lists, task summaries and code-search results have bounded views. Affected tools accept `verbose: true`. Set `mcp.compact_tool_results` to JSON `false` in `.tausik/config.json` for legacy output. See [compact tool results](known-limitations.md#compact-tool-results).
+- First activation of a code task can include up to three verified ranges from the existing code index. Set `mcp.auto_code_context` to JSON `false` to opt out.
+- Pin LF for byte-checked verifier files and fixtures so Windows checkouts preserve their expected hashes.
+
+In a three-pair Codex pilot, aggregate input fell from 1,090,499 to 979,925 tokens. Input after subtracting cache hits fell from 89,100 to 80,952. All six proposals passed matched acceptance tests. The pilot measures these tasks and does not establish a general reduction in billed usage.
+
 ## 1.18.1
 
 - Codex upgrades now have native hook-trust diagnostics and an explicit,

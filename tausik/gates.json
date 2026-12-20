@@ -202,7 +202,7 @@
     "_r1140_raise_comment": "Session #324 (1.14.0 tip): BYTES ONLY 62245->62486, tools stay 152. The release cut (be5463f3) lengthened existing tool schema prose without moving the ratchet; measured on tip before mcp tip-load. No tool added.",
     "_tb009_raise_comment": "Session #330 (TB-009 Codex L3): BYTES ONLY 62486->63235, tools stay 152. Existing tausik_task_review cohort schema gained action infrastructure-blocked plus code/detail fields so infra refusals do not burn repair rounds. No tool added.",
     "max_tools": 152,
-    "max_bytes": 63235,
+    "max_bytes": 65004,
     "_host_note": "names-only cost is 3362 bytes (~840 tokens); full surface ~15495 tokens. The first is what THIS host pays and was observed; the second follows from the protocol and was not observed here."
   },
   "closure_evidence": {

@@ -10,14 +10,9 @@ Review + test + verify + commit + close — one operation.
 
 3. **Verify plan complete.** All steps done? If not — warn, ask user to mark or finish first.
 
-4. **Run `/review` in subagent.** Read `harness/skills/review/SKILL.md`, paste full contents into Agent prompt with task slug, goal, AC, stack.
-   - **Auto-escalate to deep mode** if diff touches auth/payment/crypto/session/PII/secrets, OR >5 files multi-module, OR role is `security`/`architect`. Append `deep` to scope.
-   - Verdict FAIL (CRITICAL/HIGH) → STOP. Show issues. Do NOT commit.
-   - Verdict PASS or PASS WITH ISSUES → continue.
+4. **Inspect the change.** Compare the diff with the task goal and acceptance criteria. Fix concrete defects.
 
-5. **Run `/test` in subagent.** Read `harness/skills/test/SKILL.md`, paste full contents into Agent prompt. Stack = task stack.
-   - Tests fail → STOP. Fix first.
-   - Pass → continue.
+5. **Run focused tests.** Use the project's existing tests and fix failures before final verification.
 
 6. **Run verify (Verify-First, v1.4).** `tausik_verify(task_slug=slug)`.
    - `passed=False` → STOP, fix, retry.

@@ -198,54 +198,11 @@ class TestCheckL3Required:
 
 
 class TestTaskDoneIntegration:
-    def test_task_done_uses_target_project_for_l3_opt_out(self, tmp_path, monkeypatch):
+    def test_high_risk_close_preserves_telemetry_without_independent_review(
+        self, tmp_path, monkeypatch
+    ):
         from project_backend import SQLiteBackend
         from project_service import ProjectService
-        from tausik_utils import ServiceError
-
-        target = tmp_path / "target"
-        ambient = tmp_path / "ambient"
-        target.joinpath(".tausik").mkdir(parents=True)
-        ambient.mkdir()
-        monkeypatch.chdir(ambient)
-        monkeypatch.setenv("TAUSIK_QUIET", "1")
-        calls = []
-
-        def scoped_config(tausik_dir=None):
-            calls.append(tausik_dir)
-            enabled = os.path.normcase(str(tausik_dir)) == os.path.normcase(str(target / ".tausik"))
-            return {"workflow_profile": "strict", "risk": {"l3_block_on_high": enabled}}
-
-        monkeypatch.setattr("project_config.load_config", scoped_config)
-        svc = ProjectService(SQLiteBackend(str(target / ".tausik" / "tausik.db")))
-        svc.task_add(None, "target-hot", "Target hot")
-        svc.task_update(
-            "target-hot",
-            goal="g",
-            acceptance_criteria="1. works 2. invalid input is refused",
-            scope="x.py",
-        )
-        svc.task_start("target-hot")
-
-        import risk_compute
-
-        hot = {
-            "score": 0.9,
-            "level": "high",
-            "factors": {n: 0.9 for n in t.WEIGHTS},
-            "weights": dict(t.WEIGHTS),
-            "defaulted": [],
-        }
-        monkeypatch.setattr(risk_compute, "compute_task_risk", lambda *_a, **_k: hot)
-        with pytest.raises(ServiceError, match="Under-evidenced closure"):
-            svc.task_done("target-hot", None, True, True, evidence="AC verified: 1. OK 2. OK")
-        assert str((target / ".tausik").resolve()) in calls
-        svc.be.close()
-
-    def test_high_risk_close_blocked_then_passes_after_review(self, tmp_path, monkeypatch):
-        from project_backend import SQLiteBackend
-        from project_service import ProjectService
-        from tausik_utils import ServiceError
 
         monkeypatch.chdir(tmp_path)
         monkeypatch.setenv("TAUSIK_QUIET", "1")
@@ -269,63 +226,10 @@ class TestTaskDoneIntegration:
             "defaulted": [],
         }
         monkeypatch.setattr(risk_compute, "compute_task_risk", lambda *_a, **_k: hot)
-        with pytest.raises(ServiceError, match="Under-evidenced closure"):
-            svc.task_done("t-hot", None, True, True, evidence="AC verified: 1. OK 2. OK")
-        assert svc.be.task_get("t-hot")["status"] == "active"  # not closed
-
-        svc.be.review_record(
-            task_slug="t-hot",
-            run_type="L3",
-            critical_findings=0,
-            author_model="gpt-5.6-sol",
-            reviewer_model="gpt-6-astra",
-            reviewer_context="different-model",
-            reviewer_invocations=1,
-        )
         result = svc.task_done("t-hot", None, True, True, evidence="AC verified: 1. OK 2. OK")
-        assert "completed" in result and "satisfied" in result
+        assert "completed" in result and "descriptive, not predictive" in result
         assert svc.be.task_get("t-hot")["status"] == "done"
-
-    def test_high_risk_close_rejects_review_after_task_contract_changes(
-        self, tmp_path, monkeypatch
-    ):
-        from project_backend import SQLiteBackend
-        from project_service import ProjectService
-        from tausik_utils import ServiceError
-
-        monkeypatch.chdir(tmp_path)
-        monkeypatch.setenv("TAUSIK_QUIET", "1")
-        svc = ProjectService(SQLiteBackend(str(tmp_path / ".tausik" / "tausik.db")))
-        svc.task_add(None, "t-stale", "Stale review")
-        svc.task_update(
-            "t-stale",
-            goal="first goal",
-            acceptance_criteria="1. behavior is verified 2. invalid input is refused",
-            scope="x.py",
-        )
-        svc.task_start("t-stale")
-        svc.be.review_record(
-            task_slug="t-stale",
-            run_type="L3",
-            author_model="gpt-5.6-sol",
-            reviewer_model="gpt-6-astra",
-            reviewer_context="different-model",
-            reviewer_invocations=1,
-        )
-        svc.task_update("t-stale", goal="changed after review")
-
-        import risk_compute
-
-        hot = {
-            "score": 0.9,
-            "level": "high",
-            "factors": {n: 0.9 for n in t.WEIGHTS},
-            "weights": dict(t.WEIGHTS),
-            "defaulted": [],
-        }
-        monkeypatch.setattr(risk_compute, "compute_task_risk", lambda *_a, **_k: hot)
-        with pytest.raises(ServiceError, match="Under-evidenced closure"):
-            svc.task_done("t-stale", None, True, True, evidence="AC verified: 1. behavior passed")
+        svc.be.close()
 
 
 class TestTheRefusalStatesItsOwnBasis:

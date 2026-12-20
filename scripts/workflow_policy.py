@@ -70,11 +70,16 @@ def signed_receipts(config: Mapping[str, Any]) -> bool:
     return enabled
 
 
-def review_required(config: Mapping[str, Any]) -> bool:
+def review_routing_enabled(config: Mapping[str, Any]) -> bool:
+    """Select detailed recommendations for an explicit, optional review."""
     review = config.get("review") or {}
     return resolve_profile(config) == "strict" or (
         isinstance(review, dict) and review.get("external_agents") is True
     )
+
+
+# Legacy task-package callers use this name for the advisory routing choice.
+review_required = review_routing_enabled
 
 
 def ordinary_review_route(assurance: Mapping[str, Any]) -> dict[str, Any]:

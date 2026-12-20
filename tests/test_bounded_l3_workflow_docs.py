@@ -21,15 +21,15 @@ def _text(relative: str) -> str:
     return (ROOT / relative).read_text(encoding="utf-8")
 
 
-def test_ship_and_external_reviewer_use_cohort_commands_and_two_round_cap():
+def test_ship_verifies_without_delegation_and_optional_review_stays_read_only():
     ship = _text("harness/skills/ship/strict.md")
     reviewer = _text("harness/claude/subagents/tausik-external-reviewer.md")
 
-    assert "review cohort-open" in ship
-    assert "review cohort-record" in ship
-    assert "There is no automatic round 3" in ship
-    assert "cohort-decide" in ship and "--owner {id}" in ship
-    assert "/review --deep" in ship
+    assert "never a prerequisite for closure" in ship
+    assert "signed-verification" in ship and "tausik_task_done" in ship
+    for command in ("review cohort-open", "review cohort-record", "Agent(prompt"):
+        assert command not in ship
+
     assert "do not inspect tasks carried green" in reviewer
     assert "Never request or perform an automatic round 3" in reviewer
     assert '"critical":0,"high":0,"warnings":1' in reviewer
@@ -38,21 +38,6 @@ def test_ship_and_external_reviewer_use_cohort_commands_and_two_round_cap():
     assert "--packet-digest" in reviewer
     assert "tools: Read, Grep\n" in reviewer
     assert "Bash" not in reviewer.split("---", 2)[1]
-    assert "Send the complete packet, its own" in ship
-    assert "`packet_digest`, and `cohort_id`" in ship
-    assert "Send only `packet.tasks`" not in ship
-
-    order = [
-        "Open the cohort",
-        "Send that packet",
-        "Record round 1 immediately",
-        "repair only red or affected tasks",
-        "Request `cohort-status",
-        "Record round 2",
-        "request the owner disposition",
-    ]
-    positions = [ship.index(item) for item in order]
-    assert positions == sorted(positions)
 
 
 def test_agent_contracts_use_the_persisted_cohort_verdict_vocabulary():

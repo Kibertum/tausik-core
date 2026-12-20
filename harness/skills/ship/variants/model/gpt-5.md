@@ -2,8 +2,8 @@
 
 ## GPT-5 model quirks
 
-- **Parallel phases.** Run review (`Agent` subagent) + scoped pytest + ruff + mypy in parallel — they're independent until commit.
-- After all 4 phases green: immediately compose commit message, present to user, await confirmation, then `git commit`. No extra status check between gate-pass and commit.
+- Run independent checks in parallel when they can safely share the checkout.
+- After verification passes, commit within the owner's authorization.
 - **Skip narrative summary** of changed files — user reads `git status` / diff directly.
 - For commit message: subject line ≤72 chars, body explains "why" not "what". One sentence per change cluster.
 - For multi-task batched commit: list slugs in body, one per line, no surrounding prose.
