@@ -187,7 +187,7 @@ def main():
     import self_check  # noqa: F401
 
     server = Server("tausik-project")
-    from tenancy import ProjectUnresolved, ServiceRegistry
+    from tenancy import ServiceRegistry
 
     registry = ServiceRegistry(args.project, _get_service)
     # The listing needs A service to read the active task's scope ACL from. Pinned, that is
@@ -270,7 +270,7 @@ def main():
     import asyncio
 
     @server.call_tool()
-    async def call_tool(name: str, arguments: dict):
+    async def call_tool(name: str, arguments: dict) -> list[TextContent]:
         # BEFORE the handler, not inside its try: once handle_tool runs the write
         # has already happened and there is nothing left to refuse. One point in
         # the dispatcher rather than a check per tool — the swallowing was a
@@ -281,15 +281,10 @@ def main():
         try:
             reject_unknown_arguments(TOOLS, name, arguments)
         except ValueError as e:
-            return [TextContent(type="text", text=_error_reply(TOOLS, name, e))]
-        try:
-            project_dir = registry.resolve()
-            call_svc = registry.service(project_dir)
-        except ProjectUnresolved as e:
-            # NOT a traceback and NOT a crash: the server is healthy, the request simply has
-            # no project. The agent gets the two ways out, which is the difference between an
-            # error it can act on and one it reports to a human.
-            return [TextContent(type="text", text=str(e))]
+            raise ValueError(_error_reply(TOOLS, name, e)) from None
+        # The SDK turns routing failures into MCP error results too.
+        project_dir = registry.resolve()
+        call_svc = registry.service(project_dir)
 
         def _run_tool():
             with registry.call_context(project_dir):
@@ -307,7 +302,7 @@ def main():
                 f"[tausik-project] tool {name!r} failed:\n{traceback.format_exc()}",
                 file=sys.stderr,
             )
-            return [TextContent(type="text", text=_error_reply(TOOLS, name, e))]
+            raise ValueError(_error_reply(TOOLS, name, e)) from None
 
     async def _run():
         async with stdio_server() as (read_stream, write_stream):

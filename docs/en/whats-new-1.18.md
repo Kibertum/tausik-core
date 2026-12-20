@@ -2,6 +2,17 @@
 
 # TAUSIK 1.18 — A lighter verified workflow
 
+## 1.18.2
+
+- Return MCP tool errors for undeclared arguments and exceptions in handlers.
+  The SDK still validates input types, and an ordinary Done Gate refusal stays
+  a structured result with an unsuccessful task outcome.
+- Read compact catalog settings as JSON booleans. A malformed config or invalid
+  value falls back to the full catalog and emits a bounded stderr diagnostic.
+  Explicit false still selects the full catalog.
+- Tool names, access checks and the ability to call tools are independent of
+  compact catalog presentation.
+
 ## 1.18.1
 
 - Codex upgrades now have native hook-trust diagnostics and an explicit,

@@ -147,6 +147,7 @@ class TestПоУмолчаниюВыключено:
         ("config", "expected"),
         [
             ({"mcp": {"compact_tool_list": True}}, True),
+            ({"mcp": {"compact_tool_list": False}}, False),
             ({"bootstrap": {"mcp": {"compact_tool_list": True}}}, False),
         ],
     )
@@ -156,6 +157,39 @@ class TestПоУмолчаниюВыключено:
         (tausik_dir / "config.json").write_text(json.dumps(config), encoding="utf-8")
 
         assert tiers._feature_enabled(str(tausik_dir)) is expected
+
+    @pytest.mark.parametrize(
+        ("raw_config", "warning"),
+        [
+            (None, "project config file is missing"),
+            ("{", "project config could not be read as JSON"),
+            ("[]", "project config must be a JSON object"),
+            ('{"mcp":[]}', "mcp must be a JSON object"),
+            ('{"mcp":{"compact_tool_list":"false"}}', "must be a JSON boolean"),
+            ('{"mcp":{"compact_tool_list":"true"}}', "must be a JSON boolean"),
+            ('{"mcp":{"compact_tool_list":1}}', "must be a JSON boolean"),
+            ('{"mcp":{"compact_tool_list":null}}', "must be a JSON boolean"),
+            ('{"mcp":{"compact_tool_list":0}}', "must be a JSON boolean"),
+            ('{"mcp":{"compact_tool_list":[]}}', "must be a JSON boolean"),
+            ('{"mcp":{"compact_tool_list":["on"]}}', "must be a JSON boolean"),
+            ('{"mcp":{"compact_tool_list":{}}}', "must be a JSON boolean"),
+            ('{"mcp":{"compact_tool_list":{"enabled":true}}}', "must be a JSON boolean"),
+        ],
+    )
+    def test_invalid_config_uses_full_catalog_and_warns_once(
+        self, tmp_path, monkeypatch, caplog, all_tools, raw_config, warning
+    ):
+        config_dir = tmp_path / ".tausik"
+        monkeypatch.setenv("TAUSIK_DIR", str(config_dir))
+        config_dir.mkdir()
+        if raw_config is not None:
+            (config_dir / "config.json").write_text(raw_config, encoding="utf-8")
+
+        assert tiers.apply_tiers(all_tools) is all_tools
+        assert tiers.apply_tiers(all_tools) is all_tools
+        notices = [record.message for record in caplog.records if record.name == tiers.__name__]
+        assert len(notices) == 1
+        assert warning in notices[0]
 
     @pytest.mark.parametrize("existing", [None, False])
     def test_bootstrap_enables_compaction_but_preserves_explicit_opt_out(self, tmp_path, existing):

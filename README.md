@@ -10,7 +10,7 @@ TAUSIK sits on top of the AI coding agent you already use — Claude Code, Curso
 
 **Where it sits.** The field calls this discipline *harness engineering*: a harness is the agent loop, the tool interface, context management and control mechanisms. TAUSIK is not a harness — the loop and the tools belong to Claude Code, Cursor, Codex and the rest. It is the verification and control layer on top of them: what makes it different is that nothing counts as done without evidence.
 
-[![v1.18.1](https://img.shields.io/badge/version-v1.18.1-blue.svg)](https://github.com/Kibertum/tausik-core/releases)
+[![v1.18.2](https://img.shields.io/badge/version-v1.18.2-blue.svg)](https://github.com/Kibertum/tausik-core/releases)
 [![optional audit: ed25519](https://img.shields.io/badge/optional%20audit-ed25519-6f42c1.svg)](docs/en/receipts.md)
 [![15249 tests](https://img.shields.io/badge/tests-15249-brightgreen.svg)](#proof-tausik-built-tausik)
 [![recorded coverage 76%](https://img.shields.io/badge/recorded%20coverage-76%25-green.svg)](#proof-tausik-built-tausik)
@@ -40,7 +40,7 @@ Run it yourself after installing: `.tausik/tausik demo`.
 You need Python 3.11+ and git. Choose the host explicitly with `--ide claude|cursor|qwen|kilo|opencode|codex` (or `--ide all`). If you omit it, bootstrap proceeds only when one host environment, recorded profile, or profile directory is unambiguous; it never silently falls back to Claude. In your project:
 
 ```bash
-git clone --branch v1.18.1 --depth 1 https://github.com/Kibertum/tausik-core .tausik-lib
+git clone --branch v1.18.2 --depth 1 https://github.com/Kibertum/tausik-core .tausik-lib
 python .tausik-lib/bootstrap/bootstrap.py --ide cursor --init
 echo ".tausik/" >> .gitignore
 ```
@@ -179,7 +179,7 @@ TAUSIK conforms to SENAR v1.5 Core, self-declared, as of 2026-09-23. [SENAR](htt
 
 ## What's new
 
-**[What changed in 1.18 →](docs/en/whats-new-1.18.md)** · **[GitHub release →](https://github.com/Kibertum/tausik-core/releases/tag/v1.18.1)**. Previous: **[1.12 →](docs/en/whats-new-1.12.md)**. Earlier: **[1.11 →](docs/en/whats-new-1.11.md)**, **[1.10 →](docs/en/whats-new-1.10.md)**, **[1.9 →](docs/en/whats-new-1.9.md)**. Found a mismatch between the docs and behavior? [File an issue](https://github.com/Kibertum/tausik-core/issues).
+**[What changed in 1.18 →](docs/en/whats-new-1.18.md)** · **[GitHub release →](https://github.com/Kibertum/tausik-core/releases/tag/v1.18.2)**. Previous: **[1.12 →](docs/en/whats-new-1.12.md)**. Earlier: **[1.11 →](docs/en/whats-new-1.11.md)**, **[1.10 →](docs/en/whats-new-1.10.md)**, **[1.9 →](docs/en/whats-new-1.9.md)**. Found a mismatch between the docs and behavior? [File an issue](https://github.com/Kibertum/tausik-core/issues).
 
 ## License
 

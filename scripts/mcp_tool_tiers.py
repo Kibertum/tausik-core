@@ -32,7 +32,9 @@
 from __future__ import annotations
 
 import json
+import logging
 import os
+from functools import lru_cache
 from typing import Any
 
 #: Ядро — полные схемы всегда. Собрано из трёх источников, и каждый назван:
@@ -136,22 +138,44 @@ def compact_tools(tools: list[dict]) -> list[dict]:
     return out
 
 
+@lru_cache(maxsize=32)
+def _warn_full_catalog(config_path: str, reason: str) -> None:
+    logging.getLogger(__name__).warning(
+        "MCP compact tool list disabled (%s): %s. Serving the full catalog. "
+        "Set mcp.compact_tool_list to a JSON boolean in the project config.",
+        config_path,
+        reason,
+    )
+
+
 def _feature_enabled(project_dir: str | None = None) -> bool:
-    """`mcp.compact_tool_list` в `.tausik/config.json`; без конфига выключено.
+    """Read an explicit JSON boolean. Legacy projects default to the full catalog."""
+    from project_config import find_tausik_dir
 
-    Любая ошибка чтения — ВЫКЛЮЧЕНО. Неизвестное состояние конфига не должно
-    молча урезать поверхность: последствие увидит потребитель, а не автор.
-    """
+    base = project_dir or find_tausik_dir()
+    path = os.path.join(base, "config.json")
     try:
-        from project_config import find_tausik_dir
-
-        base = project_dir or find_tausik_dir()
-        with open(os.path.join(base, "config.json"), encoding="utf-8") as fh:
+        with open(path, encoding="utf-8") as fh:
             cfg = json.load(fh)
-        node = cfg.get("mcp")
-        return bool(node.get("compact_tool_list")) if isinstance(node, dict) else False
-    except Exception:  # noqa: BLE001 — неизвестность читается как «выключено»
+    except FileNotFoundError:
+        _warn_full_catalog(path, "project config file is missing")
         return False
+    except (OSError, ValueError):
+        _warn_full_catalog(path, "project config could not be read as JSON")
+        return False
+
+    if not isinstance(cfg, dict):
+        _warn_full_catalog(path, "project config must be a JSON object")
+        return False
+    node = cfg.get("mcp", {})
+    if not isinstance(node, dict):
+        _warn_full_catalog(path, "mcp must be a JSON object")
+        return False
+    value = node.get("compact_tool_list", False)
+    if not isinstance(value, bool):
+        _warn_full_catalog(path, "mcp.compact_tool_list must be a JSON boolean")
+        return False
+    return value
 
 
 def apply_tiers(tools: list[dict]) -> list[dict]:
