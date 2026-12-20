@@ -56,6 +56,11 @@ def test_project_stdio_distinguishes_call_errors_from_policy_denial(tmp_path):
                 full = {tool.name: tool for tool in (await session.list_tools()).tools}
                 full_status = await session.call_tool("tausik_gates_status")
                 assert full.keys() == compact.keys()
+                for name in ("tausik_verify", "tausik_task_next"):
+                    assert full[name].inputSchema == compact[name].inputSchema
+                    assert len(compact[name].description) < len(full[name].description)
+                on_demand = await session.call_tool("tausik_tool_schema", {"name": "tausik_verify"})
+                assert full["tausik_verify"].description in on_demand.content[0].text
                 assert (
                     full["tausik_gates_status"].description
                     != compact["tausik_gates_status"].description

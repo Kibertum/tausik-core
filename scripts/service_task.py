@@ -470,6 +470,12 @@ class TaskMixin(TaskDoneReportMixin, GatesMixin, CascadeMixin, ReasoningMixin, R
         from service_delegate import record_task_recommendation
 
         record_task_recommendation(self.be, slug, task.get("complexity"))
+        if not task.get("started_at"):
+            from task_code_context import initial_code_context
+
+            code_context = initial_code_context(self.tausik_dir(), task, "\n".join(msgs))
+            if code_context:
+                msgs.append(code_context)
         return "\n".join(msgs) if len(msgs) > 1 else msgs[0]
 
     def task_done(

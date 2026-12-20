@@ -90,7 +90,9 @@ class TestЯдроСодержитНужноеНаПервомХоду:
         full = {t["name"]: t for t in all_tools}
         compact = {t["name"]: t for t in tiers.compact_tools(all_tools)}
         if name in full:
-            assert compact[name] == full[name], f"{name} урезан, а нужен целиком"
+            assert {k: v for k, v in compact[name].items() if k != "description"} == {
+                k: v for k, v in full[name].items() if k != "description"
+            }
 
     def test_шесть_замеренных_вызовов_все_в_ядре(self):
         """Те самые шесть, что нашлись в журнале. Если бы хоть один был выгружен,
@@ -289,4 +291,6 @@ class TestEmptyPropertiesIsADefect:
         for name in tiers.CORE_TOOLS:
             if name not in by_name:
                 continue
-            assert compact[name] == by_name[name]
+            assert {k: v for k, v in compact[name].items() if k != "description"} == {
+                k: v for k, v in by_name[name].items() if k != "description"
+            }

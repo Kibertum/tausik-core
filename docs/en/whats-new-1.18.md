@@ -14,6 +14,8 @@
   compact catalog presentation.
 
 - Use SHA-256 for the in-memory fingerprint of running MCP source files.
+- Compact MCP catalogs shorten descriptions while preserving tool names and input schemas. Full descriptions are available on demand.
+- First activation of a code task can include up to three verified ranges from the existing code index. Set `mcp.auto_code_context` to JSON `false` in `.tausik/config.json` to opt out.
 
 ## 1.18.1
 
