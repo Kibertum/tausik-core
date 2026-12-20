@@ -40,7 +40,7 @@ def _get_backend(project_dir: str):
     return SQLiteBackend(db_path)
 
 
-def _format_code_results(results: list[dict]) -> str:
+def _format_code_results(results: list[dict], *, compact: bool = False) -> str:
     """Format code search results for display."""
     if not results:
         return "No code matches found. Try different keywords or run `reindex` first."
@@ -54,11 +54,17 @@ def _format_code_results(results: list[dict]) -> str:
         lines.append(f"--- {fp}{loc}{lang} ---")
         # Truncate long content
         content = r["content"]
+        if compact:
+            content = "\n".join(content.splitlines()[:3])[:240]
+            if isinstance(rank := r.get("rank"), (int, float)):
+                lines[-1] += f"  FTS rank {rank:.4g}"
         if len(content) > 1500:
             content = content[:1500] + "\n... (truncated)"
         lines.append(content)
         lines.append("")
     header = f"Found {len(results)} chunks across {len(seen_files)} files:\n"
+    if compact:
+        header += "Read the listed line ranges in the current files.\n"
     return header + "\n".join(lines)
 
 
@@ -208,7 +214,16 @@ def call_tool_sync(name: str, arguments: dict, project_dir: str) -> str:
         store = _get_rag_store(project_dir)
         try:
             results = store.search(arguments["query"], arguments.get("limit", 15))
-            output = _format_code_results(results)
+            from mcp_result_view import (
+                COMPACT_BYTES,
+                VERBOSE_BYTES,
+                limit_text,
+                result_views_enabled,
+            )
+
+            enabled = result_views_enabled(project_dir)
+            compact = enabled and arguments.get("verbose") is not True
+            output = _format_code_results(results, compact=compact)
             if results:
                 try:
                     be = _get_backend(project_dir)
@@ -219,7 +234,11 @@ def call_tool_sync(name: str, arguments: dict, project_dir: str) -> str:
                     be.close()
                 except Exception:  # noqa: BLE001,S110 — best-effort: MCP handler must not crash the server on a tool call
                     pass
-            return output
+            return (
+                limit_text(output, COMPACT_BYTES if compact else VERBOSE_BYTES)
+                if enabled
+                else output
+            )
         finally:
             store.close()
 

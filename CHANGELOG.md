@@ -9,6 +9,8 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+- MCP lists, task context and code search use bounded compact views with a verbose option.
+
 ## [1.18.2] — 2026-12-20
 
 - Report invalid MCP calls with an error result and validate the compact tool-list

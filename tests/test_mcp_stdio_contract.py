@@ -79,6 +79,17 @@ def test_project_stdio_distinguishes_call_errors_from_policy_denial(tmp_path):
                 assert not added.isError
                 started = await session.call_tool("tausik_task_start", {"slug": "probe"})
                 assert not started.isError
+                package_args = {"slug": "probe", "mode": "package"}
+                compact_package = await session.call_tool("tausik_task_show", package_args)
+                verbose_package = await session.call_tool(
+                    "tausik_task_show", {**package_args, "verbose": True}
+                )
+                assert json.loads(compact_package.content[0].text)["projection"] == "brief"
+                assert json.loads(verbose_package.content[0].text)["fingerprint"]
+                invalid_verbose = await session.call_tool(
+                    "tausik_task_show", {**package_args, "verbose": "false"}
+                )
+                assert invalid_verbose.isError is True
 
                 for arguments, diagnostic in (
                     ({"slug": "probe", "extra": True}, "does not declare 'extra'"),

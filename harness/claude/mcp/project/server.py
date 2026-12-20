@@ -178,6 +178,7 @@ def main():
 
     from handlers import handle_tool
     from tools import TOOLS
+    from mcp_result_view import project_view, supports_view, validate_verbose
 
     # v14b-mcp-stale-module-detector: eager-import the self-check module so
     # its startup snapshot of watched-module mtimes runs BEFORE the JSON-RPC
@@ -280,6 +281,8 @@ def main():
         authorization = arguments.pop("_tausik_authorization", None)
         try:
             reject_unknown_arguments(TOOLS, name, arguments)
+            if supports_view(name):
+                validate_verbose(arguments)
         except ValueError as e:
             raise ValueError(_error_reply(TOOLS, name, e)) from None
         try:
@@ -293,11 +296,15 @@ def main():
 
         def _run_tool():
             with registry.call_context(project_dir):
-                return handle_tool(call_svc, name, arguments, authorization=authorization)
+                result = handle_tool(call_svc, name, arguments, authorization=authorization)
+                return project_view(name, result, arguments, project_dir)
 
         try:
-            result = await asyncio.to_thread(_run_tool)
-            return [TextContent(type="text", text=result)]
+            result, notice = await asyncio.to_thread(_run_tool)
+            content = [TextContent(type="text", text=result)]
+            if notice:
+                content.append(TextContent(type="text", text=notice))
+            return content
         except Exception as e:  # noqa: BLE001 — best-effort: MCP handler must not crash the server on a tool call
             # Full traceback to host stderr for diagnostics, mirroring
             # tausik-brain server. The text reply to the agent stays minimal

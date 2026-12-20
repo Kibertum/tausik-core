@@ -204,3 +204,11 @@ What TAUSIK does not do by design, rather than by omission:
   family — pulling another family for review is prohibited (1.11.6).
 * **It does not serve several projects from one daemon.** The MCP server is bound to a
   project at spawn; a systemwide mode is a separate body of work, not a gap.
+
+## Compact tool results
+
+MCP lists show up to 24 short entries by default. Use existing filters to narrow the results or pass JSON boolean `verbose: true` to an affected call for its detailed view. The bounded text and list views use conservative UTF-8 byte budgets of 4,000 by default and 10,000 in verbose mode. A truncated JSON list retains its array shape and adds a notice as a separate content block.
+
+In ordinary workflows a task package may present a brief view of the goal, acceptance criteria, current step and relevant paths. Request `tausik_task_show(mode="package", verbose=true)` for the canonical package. Package fingerprints, evidence, approval routes and verification handles still come from the existing workflow. Strict and external-review configurations retain the legacy response. Set `mcp.compact_tool_results` to JSON `false` in the project config to opt out.
+
+`search_code` returns the path, indexed line range, FTS rank when available, and a short preview. Read the indicated range in the current file before editing. Use `verbose: true` to request longer excerpts.
