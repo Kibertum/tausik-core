@@ -6,7 +6,7 @@ import json
 from pathlib import Path
 from typing import Any
 
-from workflow_policy import config_for, review_required
+from workflow_policy import config_for, review_routing_enabled
 
 # UTF-8 bytes conservatively bound estimates from byte-based tokenizers, even
 # for dense code and non-Latin text. No model-specific tokenizer or network.
@@ -51,11 +51,11 @@ def result_views_enabled(project_dir: str) -> bool:
     """The project opt-out and strict workflows keep legacy result contracts."""
     try:
         config = config_for(str(Path(project_dir) / ".tausik"))
-        needs_review = review_required(config)
+        has_detailed_review_routing = review_routing_enabled(config)
     except (OSError, UnicodeError, ValueError):
         return False
     mcp = config.get("mcp")
-    return not needs_review and not (
+    return not has_detailed_review_routing and not (
         isinstance(mcp, dict) and mcp.get("compact_tool_results") is False
     )
 

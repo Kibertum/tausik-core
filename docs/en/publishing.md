@@ -202,7 +202,7 @@ cross-machine replay protection, and deleting the marker removes the local
 memory. An owner could delete it, run raw `git push`, change
 the workflow, or weaken repository settings. The operational boundary must
 therefore also enforce a protected default branch, protected
-`release-qualification` environment with scoped secret and approval, and a
+`release-qualification` environment with a scoped secret and protected branch policy, and a
 server-side tag ruleset. Those GitHub settings are external controls and must
 be audited before every official release.
 

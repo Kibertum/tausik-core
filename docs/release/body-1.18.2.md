@@ -5,6 +5,7 @@
 - Shorten Compact tool descriptions and bound ordinary MCP list, task and code-search results. Affected calls accept `verbose: true`. Set `mcp.compact_tool_results` to JSON `false` for legacy output.
 - Attach up to three verified code excerpts at first task activation when the existing index is current. Set `mcp.auto_code_context` to JSON `false` to opt out.
 - Preserve LF for Windows checkouts of byte-checked verifier files and fixtures.
+- Remove independent review as a closure prerequisite. The owner authorizes delivery and verification requirements still apply.
 
 The matched Codex pilot measured about 10% less aggregate input. It did not establish savings in billed tokens.
 

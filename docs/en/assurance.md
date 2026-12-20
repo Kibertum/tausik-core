@@ -58,11 +58,7 @@ residual gaps, depth, deterministic reasons, and any hard floor.
 
 ## Review execution
 
-In 1.18, light/standard do not call another agent by default. QG-2 evidence
-and applicable real checks remain required. Strict enables the routed review
-contract below; a standard project can explicitly opt in with
-`review.external_agents: true`. Signatures are controlled separately by
-`audit.signed_receipts`. Review records and cohort tools remain available.
+Independent review is advisory in every profile, including strict. `review.external_agents` selects detailed review routing for an optional review. It does not gate closure. The owner authorizes delivery. QG-2 evidence, applicable checks and configured signed verification are still required. Review records and cohort tools remain available for an explicit audit.
 
 The task package includes `review_route` and its missing inputs. L1 runs the
 selected profile checklists and deterministic gates with zero reviewer calls.

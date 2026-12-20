@@ -28,6 +28,7 @@ def evidence_projection(svc, slug, route=None):
             else "blocked"
         ),
         "blockers": blockers,
+        "closure_required": False,
     }
     row = svc.be._q1(
         "SELECT * FROM verification_runs WHERE task_slug=? "
@@ -38,7 +39,7 @@ def evidence_projection(svc, slug, route=None):
         return {
             "verification": {"state": "unknown", "run_id": None},
             "review": review,
-            "reuse": "Existing handle/cache and review rules remain authoritative",
+            "reuse": "Existing verification handle/cache rules remain authoritative",
         }
     state = "unknown"
     descriptor = descriptor_from_row(row)
@@ -69,5 +70,5 @@ def evidence_projection(svc, slug, route=None):
             "presentation_policy": row.get("presentation_policy"),
         },
         "review": review,
-        "reuse": "Freshness display grants no reuse; existing handle/cache and review rules apply",
+        "reuse": "Freshness display grants no reuse; existing verification handle/cache rules apply",
     }

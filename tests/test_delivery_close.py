@@ -41,7 +41,7 @@ def test_real_close_after_one_verify_needs_no_second_allowance(delivery):
 
 @pytest.mark.parametrize("profile", ["full", "memory-only"])
 def test_concurrent_reservation_before_done_commit_prevents_closure(delivery, monkeypatch, profile):
-    import service_task_done
+    import risk_compute
     import memory_only_backlog
     import json
 
@@ -50,8 +50,8 @@ def test_concurrent_reservation_before_done_commit_prevents_closure(delivery, mo
     release = Event()
     if profile == "memory-only":
         (root / ".tausik/config.json").write_text(json.dumps({"governance_profile": profile}))
-    module = memory_only_backlog if profile == "memory-only" else service_task_done
-    name = "try_light_close" if profile == "memory-only" else "enforce_assurance_review"
+    module = memory_only_backlog if profile == "memory-only" else risk_compute
+    name = "try_light_close" if profile == "memory-only" else "compute_task_risk"
     original = getattr(module, name)
 
     def boundary(*args, **kwargs):

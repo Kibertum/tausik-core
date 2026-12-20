@@ -13,9 +13,9 @@ effort: medium
 4. Record concise AC evidence and call `tausik_task_done(ac_verified=true)`. The service finds the matching run.
 5. Commit, push or publish only within the owner's authorization. Verify publication and CI when delivery includes a release.
 
-Standard does not require an external reviewer, an L1/L2/L3 record, keys or receipt transfer.
+Publishing and closure require owner authorization where applicable and current verification. Review routes and records are advisory.
 Do not silently enable strict for a large diff or absent impact metadata.
-For `workflow_profile=strict`, read `strict.md` and execute its configured review route.
+For `workflow_profile=strict`, read `strict.md` for the signed verification workflow.
 
 ## Gotchas
 

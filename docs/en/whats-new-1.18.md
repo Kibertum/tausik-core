@@ -4,6 +4,8 @@
 
 ## 1.18.2
 
+- Task and hierarchy closure no longer require a separate reviewer in any profile. Verification and configured receipt checks still apply. The owner authorizes delivery.
+
 - Return MCP tool errors for undeclared arguments and exceptions in handlers.
   The SDK still validates input types, and an ordinary Done Gate refusal stays
   a structured result with an unsuccessful task outcome.

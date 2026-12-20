@@ -11,6 +11,8 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [1.18.2] — 2026-12-20
 
+- Remove independent review as a prerequisite for task and hierarchy closure, including strict. Preserve owner authorization, verification receipts and explicitly requested audits.
+
 - Report invalid MCP calls with an error result and validate the compact tool-list
   flag as a JSON boolean. Invalid configuration falls back to the full catalog
   with a bounded diagnostic.

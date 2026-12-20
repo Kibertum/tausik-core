@@ -278,9 +278,7 @@ class TestAtomicClose:
             or svc.be._q1("SELECT status FROM stories WHERE slug='st'")["status"] == "done"
         )
 
-    def test_l3_hierarchy_close_needs_and_accepts_one_composite_review_receipt(self, svc):
-        from review_cohort import open_review_cohort, record_review_round
-
+    def test_hierarchy_close_uses_green_receipt_without_independent_review(self, svc):
         impact = {
             "level": "high",
             "blast_radius": "local",
@@ -291,28 +289,6 @@ class TestAtomicClose:
             svc.task_update(slug, assurance_profiles=["executable"], assurance_impact=impact)
             _raw_status(svc, slug, "active")
         handle, _ = _green_receipt(svc, ["h-a", "h-b", "h-c"])
-        refused = vh.hierarchy_done_with_handle(svc, "st", "story", handle)
-        assert "L3 review receipt is not current" in refused
-
-        opened = open_review_cohort(svc, story="st")
-        record_review_round(
-            svc,
-            opened["cohort_id"],
-            1,
-            [
-                {
-                    "task": slug,
-                    "critical": 0,
-                    "high": 0,
-                    "warnings": 0,
-                    "dependency_map_complete": True,
-                }
-                for slug in ("h-a", "h-b", "h-c")
-            ],
-            packet_digest=opened["packet"]["packet_digest"],
-            author_model="gpt-5.6-sol",
-            reviewer_model="gpt-6-astra",
-        )
         closed = vh.hierarchy_done_with_handle(svc, "st", "story", handle)
         assert "Closed atomically: 3 task(s) + story 'st'" in closed
 
